@@ -828,17 +828,21 @@ function metadatos(archivo, ev) {
     '<meta property="og:type" content="website">', '<meta property="og:site_name" content="Pixel Crowd">', '<meta property="og:locale" content="es_CL">',
     `<meta property="og:title" content="${escaparHtml(titulo)}">`, `<meta property="og:description" content="${escaparHtml(descripcion)}">`,
     `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${img}">`,
+    `<meta property="og:image:secure_url" content="${img}">`, '<meta property="og:image:type" content="image/png">',
     '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
     `<meta property="og:image:alt" content="${escaparHtml(ev ? `Pixel Crowd en ${ev.def.titulo}: el público es la pantalla` : 'Pixel Crowd: el público es la pantalla')}">`,
     '<meta name="twitter:card" content="summary_large_image">', `<meta name="twitter:title" content="${escaparHtml(titulo)}">`,
     `<meta name="twitter:description" content="${escaparHtml(descripcion)}">`, `<meta name="twitter:image" content="${img}">`,
+    `<meta name="twitter:image:alt" content="${escaparHtml(ev ? `Pixel Crowd en ${ev.def.titulo}: el público es la pantalla` : 'Pixel Crowd: el público es la pantalla')}">`,
     `<meta name="author" content="${AUTOR}">`,
     `<script type="application/ld+json">${ld}</script>`,
   ].join('\n');
 }
 
 // Íconos y manifest: en todas las páginas (también las privadas, para la pestaña del navegador)
-const ICONOS = ['<link rel="icon" href="/favicon.svg" type="image/svg+xml">', '<link rel="icon" href="/favicon.ico" sizes="32x32">',
+const ICONOS = ['<link rel="icon" href="/favicon.svg" type="image/svg+xml">', '<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">',
+  // Google muestra el ícono en sus resultados solo si hay uno de 48 px o múltiplo (192 = 4 × 48)
+  '<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">',
   '<link rel="apple-touch-icon" href="/apple-touch-icon.png">', '<link rel="manifest" href="/manifest.webmanifest">'].join('\n');
 
 // Lista de shows de la portada escrita en el HTML (mismo formato que arma la página): los buscadores ven los
