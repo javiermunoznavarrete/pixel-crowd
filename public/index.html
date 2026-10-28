@@ -73,6 +73,8 @@
   .pie { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--borde); color: var(--suave); font-size: 14px; }
   .pie p { margin: 0 0 8px; }
   .pie a { color: inherit; }
+  .social a { display: inline-flex; align-items: center; gap: 8px; color: var(--brillo); font-weight: 700; text-decoration: none; }
+  .social a:hover, .social a:focus-visible { text-decoration: underline; }
   .lista { display: grid; gap: 12px; }
   button { font: inherit; color: inherit; cursor: pointer; }
   .opcion { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 18px 16px;
@@ -201,6 +203,7 @@
   <footer class="pie">
     <p>Sin app ni registro: funciona en el navegador. Solo se usa tu ubicación en el recinto, nunca tu nombre ni tu número de teléfono. Si anotas el número de tu silla, se guarda de forma anónima para mejorar el mapa del recinto.</p>
     <p>Pixel Crowd es un proyecto de Javier Julian Muñoz Navarrete, de uso no comercial. <a href="https://github.com/javiermunoznavarrete/pixel-crowd" target="_blank" rel="noopener">Ver el código</a>.</p>
+    <p class="social"><a href="https://www.instagram.com/pixelcrowd.cl/" target="_blank" rel="noopener me"><svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Síguenos en Instagram: @pixelcrowd.cl</a></p>
     <p><a href="/">Otros shows con Pixel Crowd</a> · <a href="/legal">Aviso legal y privacidad</a></p>
   </footer>
 </section>

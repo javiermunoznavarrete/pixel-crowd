@@ -781,7 +781,7 @@ function metadatos(archivo, ev) {
     description: 'Convierte los teléfonos del público en luces coordinadas: cada pantalla es un píxel y juntas forman olas, colores y banderas que se ven desde el escenario. Sin app ni pulseras.',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'CLP' }, creator: { '@id': BASE_PUBLICA + '#autor' } };
   const autor = { '@type': 'Person', '@id': BASE_PUBLICA + '#autor', name: AUTOR, email: 'mailto:contacto@pixelcrowd.cl' };
-  const sitio = { '@type': 'WebSite', '@id': BASE_PUBLICA + '#sitio', name: 'Pixel Crowd', url: BASE_PUBLICA, inLanguage: 'es-CL', publisher: { '@id': BASE_PUBLICA + '#autor' } };
+  const sitio = { '@type': 'WebSite', '@id': BASE_PUBLICA + '#sitio', name: 'Pixel Crowd', url: BASE_PUBLICA, sameAs: ['https://www.instagram.com/pixelcrowd.cl/'], inLanguage: 'es-CL', publisher: { '@id': BASE_PUBLICA + '#autor' } };
   let titulo, descripcion, url, imagen, grafo, descripcionBuscadores = null, palabrasClave = null;
   if (ev) {
     const d = ev.def;
