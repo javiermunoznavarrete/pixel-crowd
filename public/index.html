@@ -261,6 +261,7 @@
       <button id="ls-conectar" type="button">Conectar mi lightstick</button>
       <button id="ls-todos" class="ls-link" type="button">¿No aparece? Ver todos los dispositivos</button>
       <label class="ls-oscura" id="ls-bloque-oscura" hidden><input type="checkbox" id="ls-oscura"> Pantalla oscura: la luz la da el lightstick y ahorras batería</label>
+      <button id="ls-auto" type="button" hidden>Prueba automática (1 minuto)</button>
       <details id="ls-diag" hidden>
         <summary>Diagnóstico para pruebas</summary>
         <div class="ls-pruebas">
@@ -420,7 +421,19 @@
       const activo = s === sectorResaltado;
       const color = activo ? '#ffffff' : colorDe(s);
       ctxMapa.fillStyle = color;
-      if (s.rect && !s.puntos) {
+      if (s.contorno && s.contorno.length) {
+        // Zona con su figura ya calculada (contorno liso): se rellena y se separa de las vecinas con un borde oscuro
+        ctxMapa.beginPath();
+        for (const anillo of s.contorno) anillo.forEach(([x, y], i) => (i ? ctxMapa.lineTo(X(x), Y(y)) : ctxMapa.moveTo(X(x), Y(y))));
+        ctxMapa.closePath();
+        ctxMapa.globalAlpha = activo ? 1 : 0.8;
+        ctxMapa.fill('evenodd');
+        ctxMapa.globalAlpha = 1;
+        ctxMapa.lineWidth = 2;
+        ctxMapa.lineJoin = 'round';
+        ctxMapa.strokeStyle = '#110E22';
+        ctxMapa.stroke();
+      } else if (s.rect && !s.puntos) {
         ctxMapa.globalAlpha = activo ? 0.9 : 0.35;
         ctxMapa.fillRect(X(s.rect.x1), Y(s.rect.y1), (s.rect.x2 - s.rect.x1) * escMapa, (s.rect.y2 - s.rect.y1) * escMapa);
         ctxMapa.globalAlpha = 1;
@@ -643,6 +656,30 @@
   // Reloj: sincroniza al inicio (con una espera al azar) y cada ~4 min
   Show.mantenerReloj((r) => { $('info-sync').textContent = `±${Math.round(r.rtt / 2)} ms`; });
 
+  let prueba = null, finPrueba = 0;
+  // Pasos de la prueba automática del lightstick: [nombre, capa, segundos]
+  const PRUEBA_AUTO = [
+    ['rojo fijo', { efecto: 'solido', color: '#ff0000' }, 5],
+    ['verde fijo', { efecto: 'solido', color: '#00ff00' }, 5],
+    ['azul fijo', { efecto: 'solido', color: '#0000ff' }, 5],
+    ['blanco fijo', { efecto: 'solido', color: '#ffffff' }, 5],
+    ['pulso rojo', { efecto: 'pulso', color: '#ff0033', color2: '#000000', bpm: 70 }, 8],
+    ['ola cian', { efecto: 'ola', color: '#00e5ff', color2: '#05051a', velocidad: 25 }, 8],
+    ['arcoíris', { efecto: 'arcoiris', velocidad: 40 }, 8],
+    ['destellos amarillos', { efecto: 'estrobo', color: '#ffd400', color2: '#000000', hz: 2 }, 8],
+    ['apagado', { efecto: 'solido', color: '#000000' }, 4],
+  ];
+  let pruebaAuto = null, terminarPruebaAuto = () => {};
+  function pasoPrueba(t) {
+    let desde = pruebaAuto.inicio;
+    for (let i = 0; i < PRUEBA_AUTO.length; i++) {
+      const [nombre, capa, s] = PRUEBA_AUTO[i];
+      if (t < desde + s * 1000) return { n: i + 1, nombre, capa: { ...capa, inicio: desde } };
+      desde += s * 1000;
+    }
+    return null;
+  }
+
   // ---- Lightstick (beta) ----
   // Solo en los eventos que lo activan ("lightstick": true): el script se baja recién ahí. El lightstick recibe el
   // mismo color que la pantalla; con "pantalla oscura" la pantalla queda en negro mientras el lightstick esté
@@ -671,6 +708,8 @@
       $('ls-conectar').textContent = ok || c.estado === 'reconectando' ? 'Desconectar' : 'Conectar mi lightstick';
       $('ls-todos').hidden = ok || c.estado === 'reconectando';
       $('ls-bloque-oscura').hidden = !ok;
+      $('ls-auto').hidden = !ok;
+      if (!ok && pruebaAuto) terminarPruebaAuto('La prueba se interrumpió porque el lightstick se desconectó.');
       $('ls-diag').hidden = !c.modelo && !c.servicios.length;
       if (c.modelo && $('ls-formato').options.length !== c.modelo.formatos.length) {
         $('ls-formato').innerHTML = '';
@@ -721,12 +760,42 @@
     $('ls-copiar').onclick = () => { informe(); navigator.clipboard?.writeText($('ls-informe').textContent).then(() => { $('ls-copiar').textContent = 'Copiado'; }).catch(() => {}); };
     $('ls-diag').ontoggle = informe;
     setInterval(() => { if ($('ls-diag').open) informe(); }, 1000);
+
+    // Prueba automática: recorre colores y efectos en el teléfono, sin operador, para que quien prueba un
+    // lightstick pueda hacerlo a cualquier hora. La pantalla muestra lo mismo, para comparar.
+    let relojPrueba = 0;
+    terminarPruebaAuto = (texto) => {
+      pruebaAuto = null;
+      clearInterval(relojPrueba);
+      $('ls-auto').textContent = 'Prueba automática (1 minuto)';
+      $('ls-texto').textContent = texto;
+      $('ls-diag').hidden = false;
+      $('ls-diag').open = true;
+      informe();
+    };
+    $('ls-auto').onclick = () => {
+      if (pruebaAuto) return terminarPruebaAuto('Prueba detenida.');
+      pruebaAuto = { inicio: Show.ahora() };
+      pcAnalitica('lightstick_prueba_auto', { modelo: lightstick && lightstick.modelo ? lightstick.modelo.id : '' });
+      $('ls-auto').textContent = 'Detener la prueba';
+      $('capa-info').classList.remove('visible'); // que se vea la pantalla completa mientras corre
+      const mostrar = () => {
+        const p = pasoPrueba(Show.ahora());
+        if (!p) return terminarPruebaAuto('Prueba terminada. Anota qué pasos siguió bien el lightstick, toca «Copiar informe» y envíalo.');
+        $('ls-texto').textContent = `Prueba automática ${p.n}/${PRUEBA_AUTO.length}: ${p.nombre}. ¿El lightstick muestra lo mismo que la pantalla?`;
+        $('pista').textContent = `Prueba ${p.n}/${PRUEBA_AUTO.length}: ${p.nombre}`;
+        $('pista').style.opacity = 1;
+      };
+      mostrar();
+      relojPrueba = setInterval(mostrar, 500);
+    };
   }
-  let prueba = null, finPrueba = 0;
   const hexARgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
   function colorActual() {
     const t = Show.ahora();
+    const p = pruebaAuto && pasoPrueba(t);
+    if (p) return Show.colorEn(p.capa, posicion, t);
     return manual ? hexARgb(manual) : Show.colorEn(reproductor.capa(posicion.zona, t), posicion, t);
   }
   const lightstickConectado = () => lightstick && lightstick.estado === 'conectado';
