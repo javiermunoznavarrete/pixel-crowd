@@ -4,6 +4,7 @@
   "lugar": "Estadio de prueba",
   "fecha": "cuando quieras",
   "recinto": "demo",
+  "linterna": true,
   "oculto": true,
   "lightstick": true,
   "subtitulo": "Evento de demostración con un estadio de prueba",
@@ -34,6 +35,16 @@
         { "en": 40, "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "bandera", "modo": "completa", "velocidad": 30 } }] },
         { "en": 55, "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "solido", "color": "#000000" } }] }
       ]
+    },
+    {
+      "nombre": "Mar de linternas 🔦",
+      "descripcion": "Para baladas: las linternas encendidas fijas (de quien la activó); la pantalla en un ámbar suave",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "solido", "color": "#3a2a10", "linterna": "fija" } }]
+    },
+    {
+      "nombre": "Ola de linternas 🔦",
+      "descripcion": "Una franja de linternas encendidas cruza el recinto de lado a lado (lenta, sin parpadeo)",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "ola", "color": "#ffffff", "color2": "#000000", "velocidad": 14, "angulo": 0, "linterna": "sigue" } }]
     },
     {
       "nombre": "Apagón",

@@ -617,8 +617,20 @@
 
   const css = ([r, g, b]) => `rgb(${r | 0},${g | 0},${b | 0})`;
 
+  // ---------- Linterna ----------
+  // Una capa puede pedir la linterna del teléfono (solo a quien la activó): "fija" la deja encendida mientras dure
+  // la capa (baladas); "sigue" la enciende cuando el color calculado es claro, así una ola blanca sobre negro se
+  // vuelve una ola de linternas. Nunca parpadea rápido: el teléfono además espacia los cambios.
+  function linternaEn(capa, pos, t) {
+    if (!capa || !capa.linterna) return false;
+    if (capa.linterna === 'fija') return true;
+    if (capa.linterna !== 'sigue') return false;
+    const [r, g, b] = colorEn(capa, pos, t);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 128;
+  }
+
   window.Show = {
-    evento, api, cargarEvento, reloj, ahora, sincronizarReloj, mantenerReloj, agregarMuestra, idDispositivo, cargarRecinto, prepararRecinto, posicionDe, relEnRect, vistaEn, colorEn, css, indiceAsientos,
+    evento, api, cargarEvento, reloj, ahora, sincronizarReloj, mantenerReloj, agregarMuestra, idDispositivo, cargarRecinto, prepararRecinto, posicionDe, relEnRect, vistaEn, colorEn, linternaEn, css, indiceAsientos,
     crearReproductor, conectar, EFECTOS, PROFUNDIDADES, LADOS, MAX_HZ_ESTROBO,
   };
 })();

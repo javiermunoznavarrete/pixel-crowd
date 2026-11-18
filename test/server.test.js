@@ -489,3 +489,13 @@ test('bloquea la IP un minuto tras 5 claves incorrectas seguidas', async () => {
   const r = await login('secreto'); // incluso con la clave correcta, mientras dure el bloqueo
   assert.strictEqual(r.status, 429);
 });
+
+test('Linterna: la capa conserva "fija" o "sigue", descarta otros valores, y la página puede usar la cámara', async () => {
+  assert.strictEqual((await escena({ asignaciones: [{ zonas: 'todas', capa: { efecto: 'solido', color: '#3a2a10', linterna: 'fija' } }], adelantoMs: 0 })).status, 200);
+  assert.strictEqual(capaDe(await estadoDe('prueba-a'), 'G1').linterna, 'fija');
+  await escena({ asignaciones: [{ zonas: 'todas', capa: { efecto: 'ola', linterna: 'parpadeo' } }], adelantoMs: 0 });
+  assert.strictEqual(capaDe(await estadoDe('prueba-a'), 'G1').linterna, undefined);
+  const r = await fetch(BASE + '/prueba-a');
+  assert.match(r.headers.get('permissions-policy'), /camera=\(self\)/);
+  assert.match(r.headers.get('permissions-policy'), /microphone=\(\)/);
+});

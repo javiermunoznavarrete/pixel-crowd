@@ -293,3 +293,13 @@ test('GA4 sin ID válido: no carga nada de Google y pcAnalitica no hace nada', (
   assert.deepStrictEqual(creados, []);
   assert.strictEqual(ctx.window.dataLayer, undefined);
 });
+
+test('linterna: "fija" siempre encendida, "sigue" solo con color claro, sin campo nunca', () => {
+  const Show = cargarShow();
+  const pos = { x: 0, y: 0 };
+  assert.strictEqual(Show.linternaEn({ efecto: 'solido', color: '#000000', linterna: 'fija' }, pos, 0), true);
+  assert.strictEqual(Show.linternaEn({ efecto: 'solido', color: '#ffffff', linterna: 'sigue' }, pos, 0), true);
+  assert.strictEqual(Show.linternaEn({ efecto: 'solido', color: '#202020', linterna: 'sigue' }, pos, 0), false);
+  assert.strictEqual(Show.linternaEn({ efecto: 'solido', color: '#ffffff' }, pos, 0), false);
+  assert.strictEqual(Show.linternaEn(null, pos, 0), false);
+});

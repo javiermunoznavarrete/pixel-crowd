@@ -6,6 +6,7 @@
   "fecha": "jueves 3 de diciembre",
   "fechaISO": "2026-12-03",
   "recinto": "movistar-arena",
+  "linterna": true,
   "subtitulo": "Jueves 3 dic 2026 · Santander Arena",
   "nota": "Orden según el setlist de la gira 2026. Colores de la banda: rojo, negro y blanco. BPM aproximados.",
   "fuente": "Orden basado en el setlist de la gira mundial 2026 (fechas de octubre en setlist.fm); el setlist de Santiago puede variar. BPM aproximados: ajustar en el ensayo. zonas: todas | numeradas | generales | [IDs].",
@@ -287,6 +288,16 @@
           }
         }
       ]
+    },
+    {
+      "nombre": "Mar de linternas 🔦",
+      "descripcion": "Para baladas: las linternas encendidas fijas (de quien la activó); la pantalla en un ámbar suave",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "solido", "color": "#3a2a10", "linterna": "fija" } }]
+    },
+    {
+      "nombre": "Ola de linternas 🔦",
+      "descripcion": "Una franja de linternas encendidas cruza el recinto de lado a lado (lenta, sin parpadeo)",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "ola", "color": "#ffffff", "color2": "#000000", "velocidad": 14, "angulo": 0, "linterna": "sigue" } }]
     },
     {
       "nombre": "Apagón",

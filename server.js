@@ -183,6 +183,8 @@ function nuevaCapa(datos, inicio) {
     texto: String(datos.texto || '').slice(0, 60),
     modo: datos.modo === 'sector' ? 'sector' : 'completa', // bandera/tela: todo el público o una por sector
     pais: datos.pais === 'japon' ? 'japon' : 'chile', // bandera: Chile o Japón
+    // Linterna del teléfono (solo en quien la activó): 'fija' encendida, 'sigue' cuando el color es claro
+    ...(datos.linterna === 'fija' || datos.linterna === 'sigue' ? { linterna: datos.linterna } : {}),
     inicio,
   };
 }
@@ -912,7 +914,8 @@ const CABECERAS_SEGURIDAD = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  // camera=(self): solo para encender la linterna del modo linterna; la página nunca toma imágenes
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
 };
 
 const servidor = http.createServer((req, res) => {

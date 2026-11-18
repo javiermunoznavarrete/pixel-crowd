@@ -136,6 +136,11 @@
   #manual .colores button[aria-pressed="true"] { border-color: #fff; }
   #capa-info #volver-show { background: #fff; color: #000; border-color: #fff; font-weight: 700; }
   #capa-info { max-height: calc(100vh - 32px); overflow-y: auto; }
+  #lt { margin-top: 14px; padding-top: 12px; border-top: 1px solid #444; }
+  #lt p { margin: 0 0 8px; font-size: 13px; color: #bbb; }
+  #lt .lt-titulo { font-size: 15px; color: #fff; font-weight: 700; }
+  #lt .lt-titulo span { color: #bbb; font-weight: 400; }
+  #capa-info #lt-activar { background: #fff; color: #000; border-color: #fff; font-weight: 700; }
   #ls { margin-top: 14px; padding-top: 12px; border-top: 1px solid #444; }
   #ls p { margin: 0 0 8px; font-size: 13px; color: #bbb; }
   #ls .ls-titulo { font-size: 15px; color: #fff; font-weight: 700; }
@@ -253,6 +258,11 @@
         <button data-color="#ff2fa8" style="background:#ff2fa8" aria-label="Rosado"></button>
       </div>
       <button id="volver-show" hidden>Volver al show</button>
+    </div>
+    <div id="lt" hidden>
+      <p class="lt-titulo">Linterna <span>(beta)</span></p>
+      <p id="lt-texto">En baladas y olas, tu linterna se suma al show. Te pedirá permiso de cámara solo para encender la luz: no toma fotos ni video.</p>
+      <button id="lt-activar" type="button">Activar mi linterna</button>
     </div>
     <div id="ls" hidden>
       <p class="ls-titulo">Lightstick <span>(beta)</span></p>
@@ -641,6 +651,8 @@
 
   $('show').onclick = (e) => {
     if (e.target.closest('#capa-info')) return;
+    // Si el show pide linternas y esta persona aún no la activó, el toque la activa (el permiso exige un toque)
+    if (pideLinterna && linternaPendiente()) { activarLinterna(); return; }
     $('capa-info').classList.toggle('visible');
   };
   $('cambiar').onclick = () => {
@@ -650,6 +662,7 @@
     document.exitFullscreen?.().catch(() => {});
     noSleep.disable();
     if (lightstick && lightstick.estado === 'conectado') lightstick.apagar(); // fuera del show el lightstick no alumbra
+    if (window.Linterna) { Linterna.poner(false); Linterna.soltar(); }
     mostrarPaso('paso-sector');
   };
 
@@ -799,6 +812,53 @@
     return manual ? hexARgb(manual) : Show.colorEn(reproductor.capa(posicion.zona, t), posicion, t);
   }
   const lightstickConectado = () => lightstick && lightstick.estado === 'conectado';
+
+  // ---- Linterna (beta) ----
+  // Solo en los eventos que lo activan ("linterna": true). Cada persona decide si la activa; luego se enciende sola en
+  // las escenas que la piden (capa.linterna) y se apaga en el resto.
+  let pideLinterna = false, avisoLinterna = false;
+  const linternaPendiente = () => !!window.Linterna && (Linterna.estado === 'inactiva' || Linterna.estado === 'activando');
+  async function activarLinterna() {
+    $('lt-texto').textContent = 'Activando… acepta el permiso de cámara (solo enciende la luz).';
+    const ok = await Linterna.activar();
+    pcAnalitica('linterna_activada', { resultado: Linterna.estado });
+    if (ok) { $('pista').textContent = '🔦 Linterna lista: se encenderá sola en las baladas y olas'; $('pista').style.opacity = 1; setTimeout(() => { $('pista').style.opacity = 0; }, 4000); }
+  }
+  if (evento.linterna) {
+    $('lt').hidden = false;
+    const s = document.createElement('script');
+    s.src = '/linterna.js';
+    s.onload = () => {
+      const TEXTOS = {
+        lista: 'Linterna activada: se encenderá sola en las baladas y olas. Apunta el teléfono hacia el escenario.',
+        denegada: 'No diste permiso de cámara, así que la linterna no se puede usar. Puedes darlo en los ajustes del navegador.',
+        'sin-soporte': 'Este teléfono o navegador no deja encender la linterna desde la web. Tu pantalla sigue en el show.',
+      };
+      Linterna.alCambio = (l) => {
+        if (TEXTOS[l.estado]) $('lt-texto').textContent = TEXTOS[l.estado];
+        $('lt-activar').hidden = l.estado === 'lista' || l.estado === 'sin-soporte';
+      };
+      if (!Linterna.disponible()) Linterna.alCambio({ estado: 'sin-soporte' });
+    };
+    document.head.appendChild(s);
+    $('lt-activar').onclick = () => window.Linterna && activarLinterna();
+    setInterval(() => {
+      if (!posicion || !window.Linterna || !$('show').classList.contains('activo')) return;
+      const t = Show.ahora();
+      const capa = reproductor.capa(posicion.zona, t);
+      pideLinterna = !!(capa && capa.linterna) && !manual && !pruebaAuto;
+      Linterna.poner(pideLinterna && Show.linternaEn(capa, posicion, t));
+      // Aviso para sumarse mientras dure una escena con linterna
+      if (pideLinterna && linternaPendiente()) {
+        $('pista').textContent = '🔦 Toca la pantalla para sumar tu linterna';
+        $('pista').style.opacity = 1;
+        avisoLinterna = true;
+      } else if (avisoLinterna) {
+        $('pista').style.opacity = 0;
+        avisoLinterna = false;
+      }
+    }, 100);
+  }
 
   let ultimo = '';
   function cuadro() {
