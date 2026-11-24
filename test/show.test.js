@@ -34,11 +34,17 @@ const RUTA_CAUPOLICAN = [
   path.join(__dirname, '..', '..', 'pixel-crowd-recintos', 'recintos'),
 ].map((d) => path.join(d, 'teatro-caupolican', 'recinto.json')).find((f) => fs.existsSync(f));
 
-test('Teatro Caupolicán: 18 zonas con forma propia, 9 celdas parejas y graderías bien orientadas', { skip: !RUTA_CAUPOLICAN && 'sin el repositorio privado de recintos' }, () => {
+test('Teatro Caupolicán: 20 zonas con forma propia, cancha en 6 sin subdivisiones, 9 celdas parejas en graderías y bien orientadas', { skip: !RUTA_CAUPOLICAN && 'sin el repositorio privado de recintos' }, () => {
   const S = cargarShow(); // instancia aparte: prepararRecinto guarda tablas por recinto
   const t = S.prepararRecinto(JSON.parse(fs.readFileSync(RUTA_CAUPOLICAN, 'utf8')));
-  assert.strictEqual(t.sectores.length, 18);
-  for (const s of t.sectores) {
+  assert.strictEqual(t.sectores.length, 20);
+  const cancha = t.sectores.filter((s) => s.grupo === 'CANCHA');
+  assert.deepStrictEqual(cancha.map((s) => s.etiqueta), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+  for (const s of cancha) assert.deepStrictEqual(Object.keys(s.subzonas), ['medio-centro'], s.id);
+  // Adelante (C1–C3) más cerca del escenario que atrás (C4–C6); izquierda (C1, C4) a la izquierda de la derecha
+  assert.ok(t.porId['CANCHA-AC'].subzonas['medio-centro'].y < t.porId['CANCHA-TC'].subzonas['medio-centro'].y);
+  assert.ok(t.porId['CANCHA-AI'].subzonas['medio-centro'].x < t.porId['CANCHA-AD'].subzonas['medio-centro'].x);
+  for (const s of t.sectores.filter((x) => x.grupo !== 'CANCHA')) {
     assert.strictEqual(s.tipo, 'general', s.id);
     assert.strictEqual(Object.keys(s.subzonas).length, 9, s.id);
     // Celdas repartidas por cantidad de puntos: ninguna con menos de la mitad del promedio
@@ -48,14 +54,14 @@ test('Teatro Caupolicán: 18 zonas con forma propia, 9 celdas parejas y graderí
     assert.ok(Math.min(...conteo) >= prom / 2, `${s.id}: ${conteo}`);
   }
   // En una gradería, las filas de abajo quedan más cerca de la cancha que las de arriba
-  const cancha = t.porId['CANCHA-TI'];
-  const cx = cancha.rect.x2, cy = cancha.rect.y1; // esquina central de la cancha
+  const centroCancha = t.porId['CANCHA-TC'];
+  const cx = (centroCancha.rect.x1 + centroCancha.rect.x2) / 2, cy = centroCancha.rect.y1; // centro de la cancha
   const fondo = t.porId['PA-F'];
   const d = (k) => Math.hypot(fondo.subzonas[k].x - cx, fondo.subzonas[k].y - cy);
   assert.ok(d('adelante-centro') < d('atras-centro'));
   // Platea Alta se ve más arriba desde el escenario que la cancha
   const pos = (sector, profundidad, lado) => S.posicionDe(t, { sector, profundidad, lado });
-  assert.ok(pos('PA-F', 'atras', 'centro').vista.v < pos('CANCHA-AI', 'adelante', 'centro').vista.v);
+  assert.ok(pos('PA-F', 'atras', 'centro').vista.v < pos('CANCHA-AC', 'medio', 'centro').vista.v);
 });
 
 test('posición de un asiento numerado usa sus coordenadas exactas y su grilla', () => {
