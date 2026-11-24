@@ -833,10 +833,12 @@
         lista: 'Linterna activada: se encenderá sola en las baladas y olas. Apunta el teléfono hacia el escenario.',
         denegada: 'No diste permiso de cámara, así que la linterna no se puede usar. Puedes darlo en los ajustes del navegador.',
         'sin-soporte': 'Este teléfono o navegador no deja encender la linterna desde la web. Tu pantalla sigue en el show.',
+        ocupada: 'Otra app está usando la cámara (por ejemplo, para grabar): la linterna queda en pausa y no te cortaremos la grabación. Cuando termines, toca «Reactivar mi linterna».',
       };
       Linterna.alCambio = (l) => {
         if (TEXTOS[l.estado]) $('lt-texto').textContent = TEXTOS[l.estado];
         $('lt-activar').hidden = l.estado === 'lista' || l.estado === 'sin-soporte';
+        $('lt-activar').textContent = l.estado === 'ocupada' ? 'Reactivar mi linterna' : 'Activar mi linterna';
       };
       if (!Linterna.disponible()) Linterna.alCambio({ estado: 'sin-soporte' });
     };

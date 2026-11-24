@@ -14,7 +14,7 @@
   const SOLTAR_MS = 45 * 1000; // sin pedidos de linterna por este tiempo, se suelta la cámara
 
   const api = {
-    estado: 'inactiva', // inactiva | activando | lista | sin-soporte | denegada
+    estado: 'inactiva', // inactiva | activando | lista | ocupada | sin-soporte | denegada
     encendida: false,
     disponible: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
     activar, poner, soltar, alCambio: () => {},
@@ -28,7 +28,11 @@
       audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 } },
     });
     const p = stream.getVideoTracks()[0];
-    p.addEventListener('ended', () => { if (pista === p) { pista = null; api.encendida = false; } });
+    // Otra app tomó la cámara (p. ej. para grabar en pantalla dividida): la linterna queda en pausa y no se vuelve a
+    // pedir la cámara sola, para no cortar esa grabación. Se reactiva solo con el botón.
+    const perdida = () => { if (pista === p) { pista = null; deseo = false; api.encendida = false; try { p.stop(); } catch (e) {} cambiar('ocupada'); } };
+    p.addEventListener('ended', perdida);
+    p.addEventListener('mute', perdida);
     return p;
   }
 
@@ -39,7 +43,8 @@
     try {
       pista = pista || await abrirCamara();
     } catch (e) {
-      cambiar(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denegada' : 'sin-soporte');
+      const n = e && e.name;
+      cambiar(n === 'NotAllowedError' || n === 'SecurityError' ? 'denegada' : n === 'NotReadableError' || n === 'AbortError' ? 'ocupada' : 'sin-soporte');
       return false;
     }
     // Algunos navegadores (iPhone) no anuncian la capacidad pero igual responden: se prueba encenderla un instante
@@ -77,8 +82,11 @@
     if (ahora - ultimoCambio < ESPACIO_MS) { setTimeout(aplicar, ESPACIO_MS - (ahora - ultimoCambio)); return; }
     cambiando = true;
     try {
-      // La cámara se soltó por inactividad: se vuelve a abrir sin preguntar (el permiso ya se dio)
-      if (!pista && deseo && permitida) pista = await abrirCamara();
+      // La cámara se soltó por inactividad: se vuelve a abrir sin preguntar (el permiso ya se dio). Si otra app la
+      // está usando, no se insiste: queda en pausa
+      if (!pista && deseo && permitida) {
+        try { pista = await abrirCamara(); } catch (e) { deseo = false; cambiar('ocupada'); }
+      }
       if (pista) {
         await pista.applyConstraints({ advanced: [{ torch: deseo }] });
         api.encendida = deseo;
