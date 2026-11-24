@@ -357,11 +357,15 @@
   document.querySelectorAll('[data-volver]').forEach((b) => b.onclick = () => mostrarPaso('paso-sector'));
 
   // ---- Paso 1: sector ----
+  // La cancha (de pie) se elige como un todo, en una grilla de 3×2; por dentro sigue dividida en sus cuadrantes
+  const esCancha = (s) => s.tipo !== 'numerada' && (s.grupo === 'CANCHA' || /cancha/i.test(s.nombre));
+  const sectoresCancha = recinto.sectores.filter(esCancha);
   for (const s of recinto.sectores) {
+    if (esCancha(s) && s !== sectoresCancha[0]) continue; // una sola entrada "Cancha" en la lista
     const b = document.createElement('button');
     b.className = 'opcion';
     const tipo = s.tipo === 'numerada' ? 'Numerada' : (s.grupo === 'CANCHA' || /cancha/i.test(s.nombre) ? 'De pie' : 'Sin numerar');
-    b.innerHTML = `<span>${s.nombre}</span><small>${tipo}</small>`;
+    b.innerHTML = `<span>${esCancha(s) && sectoresCancha.length > 1 ? 'Cancha' : s.nombre}</span><small>${tipo}</small>`;
     b.onclick = () => elegirSector(s);
     $('sectores').appendChild(b);
   }
@@ -497,6 +501,10 @@
       $('fila').innerHTML = s.filas.map((f) => `<option>${f}</option>`).join('');
       llenarAsientos();
       mostrarPaso('paso-asiento');
+    } else if (esCancha(s)) {
+      $('titulo-zona').textContent = 'Cancha';
+      armarGrillaCancha();
+      mostrarPaso('paso-zona');
     } else {
       $('titulo-zona').textContent = s.nombre;
       armarGrilla();
@@ -549,6 +557,46 @@
       $('grilla').appendChild(c);
     }
   }
+  // ---- Paso 2c: cancha (3 columnas × 2 filas, toda la cancha de una vez) ----
+  // Cada casilla se asigna a la parte de la cancha (cuadrante y subzona) más cercana a su centro. La columna del
+  // centro cae entre dos cuadrantes: el teléfono toma uno u otro según su identificador, así se reparten parejo.
+  const FILAS_CANCHA = [{ id: 'adelante', nombre: 'Adelante' }, { id: 'atras', nombre: 'Atrás' }];
+  function celdaCancha(fila, col) {
+    const xs = sectoresCancha.flatMap((s) => [s.rect.x1, s.rect.x2]), ys = sectoresCancha.flatMap((s) => [s.rect.y1, s.rect.y2]);
+    const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
+    const cx = x1 + (col + 0.5) / 3 * (x2 - x1), cy = y1 + (fila + 0.5) / 2 * (y2 - y1);
+    const candidatas = sectoresCancha.flatMap((s) => Object.entries(s.subzonas)
+      .map(([clave, z]) => ({ sector: s.id, clave, d: Math.hypot(z.x - cx, z.y - cy) })));
+    candidatas.sort((a, b) => a.d - b.d);
+    const empatadas = candidatas.filter((c) => c.d <= candidatas[0].d * 1.15 + 0.5);
+    const azar = [...dispositivo()].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+    const elegida = empatadas[azar % empatadas.length];
+    const [profundidad, lado] = elegida.clave.split('-');
+    return { sector: elegida.sector, profundidad, lado, cancha: FILAS_CANCHA[fila].id + '-' + Show.LADOS[col].id };
+  }
+  function armarGrillaCancha() {
+    celdaSel = null;
+    $('listo-zona').disabled = true;
+    $('grilla').innerHTML = '';
+    $('bloque-silla').hidden = true;
+    $('ayuda-zona').textContent = 'Toca la parte de la cancha donde estás.';
+    $('referencia-zona').textContent = 'Escenario';
+    $('lados-zona').innerHTML = Show.LADOS.map((l) => `<span>${l.nombre}</span>`).join('');
+    FILAS_CANCHA.forEach((f, iy) => Show.LADOS.forEach((l, ix) => {
+      const c = document.createElement('button');
+      c.className = 'celda';
+      c.textContent = f.nombre;
+      c.setAttribute('aria-label', `${f.nombre}, ${l.nombre.toLowerCase()}`);
+      c.onclick = () => {
+        $('grilla').querySelectorAll('.celda').forEach((x) => x.classList.remove('sel'));
+        c.classList.add('sel');
+        celdaSel = celdaCancha(iy, ix);
+        $('listo-zona').disabled = false;
+      };
+      $('grilla').appendChild(c);
+    }));
+  }
+
   // Identificador anónimo del teléfono (al azar, solo para no contar dos veces el mismo aporte)
   const dispositivo = Show.idDispositivo;
 
@@ -584,6 +632,10 @@
     const s = recinto.porId[u.sector];
     if (s.tipo === 'numerada') return `${s.nombre}, fila ${u.fila}, asiento ${u.asiento}`;
     const lado = { izq: 'a la izquierda', centro: 'al centro', der: 'a la derecha' }[u.lado];
+    if (u.cancha) { // elegida en la grilla de cancha: se describe la casilla, no el cuadrante interno
+      const [f, l] = u.cancha.split('-');
+      return `Cancha, ${f === 'atras' ? 'atrás' : 'adelante'} ${{ izq: 'a la izquierda', centro: 'al centro', der: 'a la derecha' }[l]}`;
+    }
     if (s.textos) { // graderías: "Platea Baja fondo, filas de abajo, a la izquierda"
       const iy = Show.PROFUNDIDADES.findIndex((p) => p.id === u.profundidad);
       const silla = u.silla ? `, ${u.filaSilla ? 'fila ' + u.filaSilla + ', ' : ''}silla ${u.silla}` : '';
