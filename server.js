@@ -185,6 +185,8 @@ function nuevaCapa(datos, inicio) {
     pais: datos.pais === 'japon' ? 'japon' : 'chile', // bandera: Chile o Japón
     // Linterna del teléfono (solo en quien la activó): 'fija' encendida, 'sigue' cuando el color es claro
     ...(datos.linterna === 'fija' || datos.linterna === 'sigue' ? { linterna: datos.linterna } : {}),
+    // Ola: metros entre franjas (por defecto 60; menos = más franjas a la vez)
+    ...(datos.separacion !== undefined ? { separacion: num(datos.separacion, 25, 200, 60) } : {}),
     inicio,
   };
 }

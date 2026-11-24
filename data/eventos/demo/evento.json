@@ -43,8 +43,8 @@
     },
     {
       "nombre": "Ola de linternas 🔦",
-      "descripcion": "Una franja de linternas encendidas cruza el recinto de lado a lado (lenta, sin parpadeo)",
-      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "ola", "color": "#ffffff", "color2": "#000000", "velocidad": 14, "angulo": 0, "linterna": "sigue" } }]
+      "descripcion": "Tres franjas de linternas encendidas cruzan el recinto de lado a lado (lentas, sin parpadeo)",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "ola", "color": "#ffffff", "color2": "#000000", "velocidad": 14, "angulo": 0, "separacion": 35, "linterna": "sigue" } }]
     },
     {
       "nombre": "Apagón",

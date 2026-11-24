@@ -294,6 +294,20 @@ test('GA4 sin ID válido: no carga nada de Google y pcAnalitica no hace nada', (
   assert.strictEqual(ctx.window.dataLayer, undefined);
 });
 
+test('ola: "separacion" define los metros entre franjas (por defecto 60)', () => {
+  const Show = cargarShow();
+  const capa = (sep) => ({ efecto: 'ola', color: '#ffffff', color2: '#000000', velocidad: 0, angulo: 0, ...(sep ? { separacion: sep } : {}) });
+  const claro = (c, x) => Show.colorEn(c, { x, y: 0 }, 0)[0] > 128;
+  // Con velocidad 0 las franjas quedan quietas: se repiten cada 60 m, o cada 35 m si se pide
+  // (a 6 m está el centro de una franja de 12 m de ancho)
+  assert.strictEqual(claro(capa(), 6), true);
+  assert.strictEqual(claro(capa(), 66), true);
+  assert.strictEqual(claro(capa(), 41), false);
+  assert.strictEqual(claro(capa(35), 41), true);
+  assert.strictEqual(claro(capa(35), 76), true);
+  assert.strictEqual(claro(capa(35), 23.5), false);
+});
+
 test('linterna: "fija" siempre encendida, "sigue" solo con color claro, sin campo nunca', () => {
   const Show = cargarShow();
   const pos = { x: 0, y: 0 };

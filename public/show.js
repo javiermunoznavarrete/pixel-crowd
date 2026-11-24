@@ -339,7 +339,7 @@
       case 'ola': {
         const a = (capa.angulo ?? 0) * Math.PI / 180;
         const d = pos.x * Math.cos(a) + pos.y * Math.sin(a);
-        return mezcla(c2, c1, banda(d, el, v, 12, 60));
+        return mezcla(c2, c1, banda(d, el, v, 12, capa.separacion || 60)); // separacion: metros entre una franja y la siguiente
       }
       case 'onda': {
         const d = Math.hypot(pos.x, pos.y);
