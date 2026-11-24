@@ -504,6 +504,10 @@
     } else if (esCancha(s)) {
       $('titulo-zona').textContent = 'Cancha';
       armarGrillaCancha();
+      // Si la zona tocada en el mapa es un solo lugar (cancha en 6 zonas), su casilla queda marcada
+      if (Object.keys(s.subzonas || {}).length === 1) {
+        [...$('grilla').querySelectorAll('.celda')].find((c, i) => celdaCancha(Math.floor(i / 3), i % 3).sector === s.id)?.click();
+      }
       mostrarPaso('paso-zona');
     } else {
       $('titulo-zona').textContent = s.nombre;
