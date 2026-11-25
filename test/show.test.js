@@ -314,6 +314,20 @@ test('ola: "separacion" define los metros entre franjas (por defecto 60)', () =>
   assert.strictEqual(claro(capa(35), 23.5), false);
 });
 
+test('zorro gigante: con todo el público forma una figura roja sobre negro', () => {
+  const capa = { efecto: 'bandera', pais: 'zorro', modo: 'completa', velocidad: 0 };
+  const posiciones = recinto.sectores.flatMap((s) => (s.tipo === 'numerada'
+    ? s.asientos.map(([fila, asiento]) => ({ sector: s.id, fila, asiento }))
+    : Object.keys(s.subzonas).map((k) => ({ sector: s.id, profundidad: k.split('-')[0], lado: k.split('-')[1] }))));
+  let rojos = 0, negros = 0;
+  for (const u of posiciones) {
+    const [r, g, b] = Show.colorEn(capa, Show.posicionDe(recinto, u), 0);
+    if (r === 0 && g === 0 && b === 0) negros++;
+    else { assert.ok(r > 100 && g === 0 && b < 30, `color ${[r, g, b]}`); rojos++; }
+  }
+  assert.ok(rojos > 0 && negros > 0, `rojos ${rojos}, negros ${negros}`);
+});
+
 test('linterna: "fija" siempre encendida, "sigue" solo con color claro, sin campo nunca', () => {
   const Show = cargarShow();
   const pos = { x: 0, y: 0 };

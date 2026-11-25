@@ -286,8 +286,21 @@
     return dx * dx + dy * dy < 0.3 * 0.3 ? ROJO_JP : BLANCO;
   }
 
+  // Zorro gigante (kitsune de BABYMETAL): cabeza roja con orejas en punta y ojos rasgados, sobre negro. Se dibuja
+  // como una "bandera" más (pais: 'zorro'), así todo el público forma una sola figura vista desde el escenario.
+  // Coordenadas en u (0–1, ancho) y v (0–1, alto) de una tela 3:2: la figura es simétrica.
+  const ROJO_ZORRO = [230, 0, 18], NEGRO = [0, 0, 0];
+  const CABEZA = [[0.21, 0.02], [0.40, 0.38], [0.60, 0.38], [0.79, 0.02], [0.81, 0.50], [0.50, 0.98], [0.19, 0.50]];
+  const OJO_IZQ = [[0.27, 0.45], [0.46, 0.56], [0.45, 0.67], [0.26, 0.55]];
+  const OJO_DER = OJO_IZQ.map(([x, y]) => [1 - x, y]);
+  function colorZorro(u, v) {
+    if (!dentroDe(CABEZA, u, v)) return NEGRO;
+    return dentroDe(OJO_IZQ, u, v) || dentroDe(OJO_DER, u, v) ? NEGRO : ROJO_ZORRO;
+  }
+
   function colorBandera(u, v, conEstrella, pais) {
     if (pais === 'japon') return colorHinomaru(u, v);
+    if (pais === 'zorro') return colorZorro(u, v);
     if (v >= 0.5) return ROJO_CL;
     if (u >= 1 / 3) return BLANCO;
     return conEstrella && dentroDe(ESTRELLA, u * 3, v * 2) ? BLANCO : AZUL_CL;

@@ -499,6 +499,10 @@ test('Linterna: la capa conserva "fija" o "sigue", descarta otros valores, y la 
   assert.strictEqual(capaDe(await estadoDe('prueba-a'), 'G1').separacion, 35);
   await escena({ asignaciones: [{ zonas: 'todas', capa: { efecto: 'ola', separacion: 1 } }], adelantoMs: 0 });
   assert.strictEqual(capaDe(await estadoDe('prueba-a'), 'G1').separacion, 25, 'mínimo 25 m entre franjas');
+  await escena({ asignaciones: [{ zonas: 'todas', capa: { efecto: 'bandera', pais: 'zorro' } }], adelantoMs: 0 });
+  assert.strictEqual(capaDe(await estadoDe('prueba-a'), 'G1').pais, 'zorro');
+  await escena({ asignaciones: [{ zonas: 'todas', capa: { efecto: 'bandera', pais: 'marte' } }], adelantoMs: 0 });
+  assert.strictEqual(capaDe(await estadoDe('prueba-a'), 'G1').pais, 'chile', 'un país desconocido vuelve a Chile');
   const r = await fetch(BASE + '/prueba-a');
   assert.match(r.headers.get('permissions-policy'), /camera=\(self\)/);
   assert.match(r.headers.get('permissions-policy'), /microphone=\(\)/);

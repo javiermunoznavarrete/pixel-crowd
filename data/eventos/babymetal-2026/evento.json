@@ -71,6 +71,17 @@
       ]
     },
     {
+      "nombre": "Bandera de Japón 🇯🇵",
+      "descripcion": "El círculo rojo sobre blanco con todo el público: Japón en Chile",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "bandera", "pais": "japon", "modo": "completa", "velocidad": 20 } }]
+    },
+    {
+      "nombre": "Zorro gigante 🦊",
+      "destacado": true,
+      "descripcion": "Una cabeza de zorro roja (el kitsune de BABYMETAL) formada por todo el público, vista desde el escenario",
+      "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "bandera", "pais": "zorro", "modo": "completa", "velocidad": 0 } }]
+    },
+    {
       "cancion": "BABYMETAL DEATH",
       "nombre": "Apertura DEATH",
       "descripcion": "Destellos rojos sobre negro",

@@ -182,7 +182,7 @@ function nuevaCapa(datos, inicio) {
     angulo: num(datos.angulo, -360, 360, 90),
     texto: String(datos.texto || '').slice(0, 60),
     modo: datos.modo === 'sector' ? 'sector' : 'completa', // bandera/tela: todo el público o una por sector
-    pais: datos.pais === 'japon' ? 'japon' : 'chile', // bandera: Chile o Japón
+    pais: ['japon', 'zorro'].includes(datos.pais) ? datos.pais : 'chile', // bandera: Chile, Japón o el zorro gigante
     // Linterna del teléfono (solo en quien la activó): 'fija' encendida, 'sigue' cuando el color es claro
     ...(datos.linterna === 'fija' || datos.linterna === 'sigue' ? { linterna: datos.linterna } : {}),
     // Ola: metros entre franjas (por defecto 60; menos = más franjas a la vez)
