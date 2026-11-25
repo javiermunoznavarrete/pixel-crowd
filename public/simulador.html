@@ -244,6 +244,10 @@
   // ¿Este asiento tiene un teléfono encendido? (en vivo: real; en simulación: al azar según el %)
   const encendido = (t, part) => (modo === 'vivo' ? !!ocupacion && ocupacion.ocupado(t.idx) : t.r <= part);
   const VACIO = '#1a1a26';
+  // Color de un teléfono en la vista previa: blanco cálido si su linterna estaría encendida (escenas con linterna),
+  // si no, el color de su pantalla
+  const LINTERNA = '#fff4d6';
+  const colorTel = (capa, pos, t) => (Show.linternaEn(capa, pos, t) ? LINTERNA : Show.css(Show.colorEn(capa, pos, t)));
 
   function cuadro() {
     const t = Show.ahora();
@@ -275,7 +279,7 @@
           const p = puntos[i];
           if (modo === 'sim' && p.r > part) continue;
           const pos = modo === 'sim' && real ? p.posReal : p.pos;
-          ctx.fillStyle = Show.css(Show.colorEn(capa, pos, t));
+          ctx.fillStyle = colorTel(capa, pos, t);
           ctx.fillRect((p.x - minX) * escala, (p.y - minY) * escala, tam, tam);
         }
       }
@@ -288,12 +292,13 @@
     const tamE = Math.max(1.5, anchoEscena / 220);
     for (const a of asientos) {
       const on = encendido(a, part);
-      const color = on ? Show.css(Show.colorEn(reproductor.capa(a.zona, t), a.pos, t)) : VACIO;
+      const color = on ? colorTel(reproductor.capa(a.zona, t), a.pos, t) : VACIO;
       ctx.fillStyle = color;
       ctx.fillRect((a.x - minX) * escala, (a.y - minY) * escala, tam, tam);
       if (on && a.pos.vista) {
         ctxEscena.fillStyle = color;
-        ctxEscena.fillRect(a.pos.vista.u * anchoEscena, a.pos.vista.v * altoEscena, tamE, tamE);
+        const tl = color === LINTERNA ? tamE * 1.6 : tamE; // la linterna se ve como un destello más grande
+        ctxEscena.fillRect(a.pos.vista.u * anchoEscena - (tl - tamE) / 2, a.pos.vista.v * altoEscena - (tl - tamE) / 2, tl, tl);
       }
     }
     // Zonas generales en la vista desde el escenario (posición declarada o real, según el modo)
@@ -308,8 +313,9 @@
           if (!pos.vista) continue;
           // Dispersión leve para que la gente de una misma subzona no quede en un solo punto
           const ju = modo === 'sim' && real ? 0 : (p.r - 0.5) * 0.04, jv = modo === 'sim' && real ? 0 : ((p.r * 7) % 1 - 0.5) * 0.04;
-          ctxEscena.fillStyle = Show.css(Show.colorEn(capa, pos, t));
-          ctxEscena.fillRect((pos.vista.u + ju) * anchoEscena, (pos.vista.v + jv) * altoEscena, tamE, tamE);
+          const c = colorTel(capa, pos, t), tl = c === LINTERNA ? tamE * 1.6 : tamE;
+          ctxEscena.fillStyle = c;
+          ctxEscena.fillRect((pos.vista.u + ju) * anchoEscena - (tl - tamE) / 2, (pos.vista.v + jv) * altoEscena - (tl - tamE) / 2, tl, tl);
         }
       }
     }
@@ -323,7 +329,7 @@
         const on = encendido(a, part);
         if (on) n++;
         const g = a.pos.grid;
-        f.ctx.fillStyle = on ? Show.css(Show.colorEn(capa, a.pos, t)) : VACIO;
+        f.ctx.fillStyle = on ? colorTel(capa, a.pos, t) : VACIO;
         f.ctx.fillRect(g.col * f.celda, (g.rows - 1 - g.row) * f.celda, Math.max(1, f.celda - 1), Math.max(1, f.celda - 1));
       }
       const txt = `${n} / ${f.tels.length}`;
