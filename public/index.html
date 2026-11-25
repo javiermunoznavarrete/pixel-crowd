@@ -497,6 +497,15 @@
     if (!s) return;
     sectorResaltado = s;
     dibujarMapa();
+    // Zona de cancha de un solo lugar (cancha en 6 zonas): tocarla ya dice dónde está la persona, así que se
+    // enciende de una, sin pasar por la grilla. Va dentro del mismo toque: pantalla completa y pantalla siempre
+    // encendida solo se permiten durante un toque.
+    if (esCancha(s) && Object.keys(s.subzonas || {}).length === 1) {
+      sector = s;
+      const i = [0, 1, 2, 3, 4, 5].find((k) => celdaCancha(Math.floor(k / 3), k % 3).sector === s.id);
+      iniciar(i === undefined ? { sector: s.id, profundidad: 'medio', lado: 'centro' } : celdaCancha(Math.floor(i / 3), i % 3));
+      return;
+    }
     setTimeout(() => elegirSector(s), 250); // deja ver el sector resaltado antes de avanzar
   });
   window.addEventListener('resize', dibujarMapa);
