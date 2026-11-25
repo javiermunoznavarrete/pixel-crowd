@@ -874,6 +874,38 @@ function sitemap(req, res) {
   responder(req, res, 200, { 'Content-Type': TIPOS['.xml'], 'Cache-Control': 'public, max-age=3600' }, xml);
 }
 
+// Texto propio de cada show, escrito en el HTML para que los buscadores lo lean sin ejecutar nada: qué es, cuándo y
+// dónde, las canciones con efectos preparados (lo que buscan los fans), los momentos destacados y preguntas del show.
+// Todo sale de su evento.json, así cada show nuevo trae su texto sin escribirlo a mano.
+function sobreShow(ev) {
+  const d = ev.def, esc = escaparHtml;
+  const presets = d.presets || [];
+  const canciones = [...new Set(presets.map((p) => p.cancion).filter(Boolean))];
+  // Solo los destacados y las linternas: el resto queda como sorpresa para la noche
+  const momentos = presets.filter((p) => p.destacado || /linterna/i.test(p.nombre));
+  const anio = String(d.fechaISO || '').slice(0, 4);
+  const cuando = [d.fecha, anio].filter(Boolean).join(' de ');
+  const donde = d.lugar ? `en el ${esc(d.lugar)}${d.ciudad ? ' de ' + esc(d.ciudad) : ''}` : '';
+  const partes = [
+    '<div class="bloque sobre">',
+    `<h2>${esc(d.titulo)} ${donde} con Pixel Crowd</h2>`,
+    `<p>${cuando ? 'El ' + esc(cuando) + ', ' : ''}${donde ? donde + ', ' : ''}los fans de ${esc(d.titulo)} pueden convertir su teléfono en parte de una gran pantalla: cada celular se enciende con el color que le toca según su lugar, y juntos forman olas, colores y figuras que se ven desde el escenario. Es una acción de fans, gratuita y no oficial: no reemplaza la entrada ni está asociada a la banda, al recinto ni a la productora.</p>`,
+  ];
+  if (canciones.length) {
+    partes.push('<h3>Canciones con efectos preparados</h3>',
+      `<p>${canciones.map(esc).join(' · ')}. El orden y los efectos se ajustan al setlist real de la noche.</p>`);
+  }
+  if (momentos.length) {
+    partes.push('<h3>Momentos especiales</h3>', '<ul>' + momentos.map((p) => `<li><strong>${esc(p.nombre)}</strong>${p.descripcion ? ': ' + esc(p.descripcion) : ''}</li>`).join('') + '</ul>');
+  }
+  partes.push('<h3>Preguntas del show</h3>', '<dl>',
+    '<dt>¿Necesito entrada?</dt><dd>Sí. Pixel Crowd no vende entradas ni da acceso: es una acción para quienes ya tienen la suya.</dd>',
+    `<dt>¿Funciona en cancha y en plateas?</dt><dd>Sí. En las plateas eliges tu asiento; en la cancha tocas la parte donde estás. Así cada teléfono sabe qué color le toca.</dd>`,
+    `<dt>¿Qué hago antes del show?</dt><dd>Abre este link una vez con buena señal: queda guardado en tu teléfono y esa noche abre aunque la red del recinto esté saturada. Llega con batería.${d.linterna ? ' Si quieres sumar tu linterna en las baladas, actívala desde aquí antes de entrar.' : ''}</dd>`,
+    '</dl>', '</div>');
+  return partes.join('\n');
+}
+
 function estatico(req, res, archivo, ev = null) {
   const ruta = path.join(PUBLIC, archivo);
   if (!ruta.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
@@ -887,6 +919,7 @@ function estatico(req, res, archivo, ev = null) {
       if (archivo === 'analitica.js') cuerpo = Buffer.from(String(cuerpo).replace('__GA4_ID__', GA4_ID));
       if (archivo.endsWith('.html')) cuerpo = Buffer.from(String(cuerpo).replace('<!--seo-->', metadatos(archivo, ev) + '\n' + ICONOS));
       if (archivo === 'eventos.html') cuerpo = Buffer.from(listaEnHtml(String(cuerpo)));
+      if (archivo === 'index.html' && ev) cuerpo = Buffer.from(String(cuerpo).replace('<!--sobre-show-->', sobreShow(ev)));
       const tipo = TIPOS[path.extname(ruta)] || 'application/octet-stream';
       e = { mtimeMs: info.mtimeMs, cuerpo, tipo, etag: etiqueta(cuerpo), gz: COMPRIMIBLE.test(tipo) && cuerpo.length > 1400 ? zlib.gzipSync(cuerpo) : null,
         csp: tipo.startsWith('text/html') ? politicaContenido(cuerpo) : null };
@@ -926,6 +959,9 @@ const servidor = http.createServer((req, res) => {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Pixel Crowd: entra por https://pixelcrowd.cl');
   }
+  // www.pixelcrowd.cl → pixelcrowd.cl: una sola dirección para los buscadores
+  const host = String(req.headers.host || '');
+  if (/^www\./i.test(host)) { res.writeHead(301, { Location: `https://${host.slice(4)}${req.url}` }); return res.end(); }
   const ip = ipDe(req);
   const cuenta = pedidosPorIp.get(ip) || { n: 0 };
   cuenta.n++;

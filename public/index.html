@@ -64,6 +64,14 @@
   #seguir:empty { display: none; }
   #seguir { margin-top: 22px; }
   .bloque { margin-top: 40px; }
+  .sobre h3 { font-size: 17px; margin: 22px 0 6px; }
+  .sobre p, .sobre li, .sobre dd { color: var(--suave); }
+  .sobre p { margin: 8px 0 0; }
+  .sobre ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+  .sobre li strong { color: var(--texto); }
+  .sobre dl { margin: 6px 0 0; }
+  .sobre dt { font-weight: 700; margin-top: 12px; }
+  .sobre dd { margin: 2px 0 0; }
   .pasos { list-style: none; counter-reset: paso; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
   .pasos li { counter-increment: paso; display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
   .pasos li::before { content: counter(paso); font-family: var(--display); font-weight: 700; font-size: 18px; width: 40px; height: 40px;
@@ -203,6 +211,7 @@
       <p>Hay cambios de color y destellos suaves, nunca más de 3 por segundo. Si eres sensible a las luces intermitentes, mejor no lo uses.</p>
     </div>
   </div>
+  <!--sobre-show-->
   </div>
 
   <footer class="pie">

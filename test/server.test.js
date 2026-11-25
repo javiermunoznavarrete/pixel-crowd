@@ -209,6 +209,19 @@ test('Aviso legal: /legal responde con su propio título, está enlazado y expli
   assert.ok((await (await fetch(BASE + '/')).text()).includes('href="/legal"'));
 });
 
+test('SEO: cada show trae su texto en el HTML y www redirige a la dirección principal', async () => {
+  const html = await (await fetch(BASE + '/prueba-a')).text();
+  assert.ok(html.includes('<div class="bloque sobre">'));
+  assert.ok(html.includes('<h2>Prueba A en el Estadio Demo con Pixel Crowd</h2>'));
+  assert.ok(html.includes('acción de fans, gratuita y no oficial'));
+  assert.ok(html.includes('¿Necesito entrada?'));
+  assert.ok(!html.includes('<!--sobre-show-->'), 'el marcador se reemplaza');
+  // fetch no deja cambiar Host: se usa http.request
+  const r = await new Promise((ok, falla) => require('http').get(BASE + '/prueba-a', { headers: { Host: 'www.ejemplo.cl' } }, (res) => { res.resume(); ok(res); }).on('error', falla));
+  assert.strictEqual(r.statusCode, 301);
+  assert.strictEqual(r.headers.location, 'https://ejemplo.cl/prueba-a');
+});
+
 test('SEO: paneles, admin, API y shows ocultos no se indexan', async () => {
   for (const ruta of ['/admin', '/prueba-a/operador', '/prueba-a/simulador', '/prueba-a/conectar', '/prueba-vieja']) {
     const r = await fetch(BASE + ruta);
