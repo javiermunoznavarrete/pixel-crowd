@@ -975,13 +975,28 @@
           if (permiso !== 'granted') { texto('No diste permiso para avisos. Puedes darlo en los ajustes del navegador.'); return; }
           texto('Activando…');
           const { clave } = await (await fetch(Show.api('/avisos-clave'))).json();
-          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aB(clave) });
+          // El primer registro en el servicio de push a veces falla ("push service error"): se borra cualquier
+          // registro a medias y se reintenta una vez
+          const suscribir = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aB(clave) });
+          let s;
+          try { s = await suscribir(); } catch (e1) {
+            const previa = await reg.pushManager.getSubscription();
+            if (previa) await previa.unsubscribe().catch(() => {});
+            await new Promise((ok) => setTimeout(ok, 1500));
+            s = await suscribir();
+          }
           const r = await fetch(Show.api('/avisos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s.toJSON()) });
           if (!r.ok) throw new Error('HTTP ' + r.status);
           pcAnalitica('avisos_activados');
           activos();
         } catch (e) {
-          texto('No se pudieron activar los avisos (' + (e && e.message || e) + '). Intenta de nuevo con buena señal.');
+          const servicio = /push service|AbortError/i.test((e && (e.name + ' ' + e.message)) || '');
+          texto(servicio
+            ? 'Tu teléfono no logró conectarse al servicio de notificaciones. Revisa que Chrome y los Servicios de Google Play estén actualizados'
+              + (/xiaomi|redmi|poco|miui/i.test(navigator.userAgent) ? '; en Xiaomi, permite a Chrome el inicio automático y quítale la restricción de batería' : '')
+              + ', y vuelve a intentarlo.'
+            : 'No se pudieron activar los avisos (' + (e && e.message || e) + '). Intenta de nuevo con buena señal.');
+          pcAnalitica('avisos_error', { tipo: servicio ? 'servicio_push' : 'otro' });
         }
       };
     }
