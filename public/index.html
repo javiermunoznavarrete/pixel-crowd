@@ -127,6 +127,14 @@
   .etiq-fila { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; color: var(--suave); font-size: 12px; text-align: center; margin-top: 6px; }
 
   #show { position: fixed; inset: 0; background: #000; display: none; }
+  /* Aviso del operador en grande, encima de todo (también del show) */
+  #aviso-grande { position: fixed; z-index: 50; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); padding: 18px 18px 14px;
+    border-radius: 18px; background: #fff1e0; color: #15122a; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55); animation: aviso-entra .35s ease-out; }
+  #aviso-grande strong { display: block; font-family: var(--display); font-size: 20px; line-height: 1.2; }
+  #aviso-grande p { margin: 6px 0 12px; font-size: 18px; line-height: 1.35; }
+  #aviso-grande button { width: 100%; padding: 12px; border: 0; border-radius: 12px; background: #ff2e4d; color: #fff; font: inherit; font-weight: 700; }
+  @keyframes aviso-entra { from { transform: translateY(-120%); } to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #aviso-grande { animation: none; } }
   #show.activo { display: block; }
   #capa-info { position: absolute; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 16px;
     background: rgba(0, 0, 0, 0.78); border-radius: 16px; color: #fff; display: none; backdrop-filter: blur(8px); }
@@ -256,6 +264,7 @@
   <button class="principal" id="listo-zona" disabled>Encender mi pantalla</button>
 </section>
 
+<div id="aviso-grande" role="alert" hidden><strong id="aviso-grande-titulo"></strong><p id="aviso-grande-texto"></p><button type="button" id="aviso-grande-cerrar">Entendido</button></div>
 <div id="show">
   <div id="pista">Toca la pantalla para ver opciones</div>
   <div id="capa-info">
@@ -939,6 +948,22 @@
         avisoLinterna = false;
       }
     }, 100);
+  }
+
+  // ---- Aviso en grande dentro de la página ----
+  // Si llega un aviso con la página abierta (por ejemplo, durante el show), se muestra encima de todo y el teléfono vibra
+  let finAviso = 0;
+  function mostrarAviso(titulo, texto) {
+    $('aviso-grande-titulo').textContent = titulo;
+    $('aviso-grande-texto').textContent = texto;
+    $('aviso-grande').hidden = false;
+    try { navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 600]); } catch (e) {}
+    clearTimeout(finAviso);
+    finAviso = setTimeout(() => { $('aviso-grande').hidden = true; }, 15000);
+  }
+  $('aviso-grande-cerrar').onclick = () => { $('aviso-grande').hidden = true; };
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.tipo === 'aviso') mostrarAviso(e.data.titulo, e.data.texto); });
   }
 
   // ---- Avisos del show (notificaciones push, opcional) ----

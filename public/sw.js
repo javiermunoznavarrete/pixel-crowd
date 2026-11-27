@@ -35,9 +35,18 @@ function guardarVarios(cache, urls) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { texto: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Pixel Crowd', {
-    body: d.texto || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: 'pixel-crowd-aviso', renotify: true, data: { url: d.url || '/' },
-  }));
+  // Lo más notorio que permite la web: vibración, imagen grande (Android), botón para abrir el show, ícono propio en
+  // la barra de estado y que no desaparezca solo. Si la página del show está abierta, además se le avisa para que
+  // muestre el mensaje en grande encima de la pantalla.
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.titulo || 'Pixel Crowd', {
+      body: d.texto || '', icon: '/icon-192.png', badge: '/badge-96.png', image: '/og/pixel-crowd.png',
+      vibrate: [300, 120, 300, 120, 600], requireInteraction: true, tag: 'pixel-crowd-aviso', renotify: true,
+      actions: [{ action: 'abrir', title: 'Abrir el show' }], data: { url: d.url || '/' },
+    }),
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((ventanas) => ventanas.forEach((v) => v.postMessage({ tipo: 'aviso', titulo: d.titulo || 'Pixel Crowd', texto: d.texto || '' }))),
+  ]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
