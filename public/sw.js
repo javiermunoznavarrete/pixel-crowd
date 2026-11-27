@@ -10,7 +10,8 @@
 //   responde, lo guardado; y si no hay nada guardado, se sigue esperando a la red en vez de fallar.
 // El estado en vivo (/events, /estado), el reloj y el panel nunca se guardan.
 const VERSION = 'pc-v2';
-const BASICOS = ['/show.js', '/portada.js', '/analitica.js', '/vendor/NoSleep.min.js'];
+// Íconos de los avisos incluidos: así la notificación se muestra sin tener que bajarlos con la red saturada
+const BASICOS = ['/show.js', '/portada.js', '/analitica.js', '/vendor/NoSleep.min.js', '/icon-192.png', '/badge-96.png'];
 const ESPERA_RED_MS = 4000;
 
 self.addEventListener('install', (e) => {
@@ -35,12 +36,13 @@ function guardarVarios(cache, urls) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { texto: e.data && e.data.text() }; }
-  // Lo más notorio que permite la web: vibración, imagen grande (Android), botón para abrir el show, ícono propio en
-  // la barra de estado y que no desaparezca solo. Si la página del show está abierta, además se le avisa para que
+  // Lo más notorio que permite la web: vibración, botón para abrir el show, ícono propio en la barra de estado y que
+  // no desaparezca solo. Sin imagen grande: Chrome la descarga antes de mostrar el aviso (80 KB) y con la red
+  // saturada del recinto lo atrasaría. Si la página del show está abierta, además se le avisa para que
   // muestre el mensaje en grande encima de la pantalla.
   e.waitUntil(Promise.all([
     self.registration.showNotification(d.titulo || 'Pixel Crowd', {
-      body: d.texto || '', icon: '/icon-192.png', badge: '/badge-96.png', image: '/og/pixel-crowd.png',
+      body: d.texto || '', icon: '/icon-192.png', badge: '/badge-96.png',
       vibrate: [300, 120, 300, 120, 600], requireInteraction: true, tag: 'pixel-crowd-aviso', renotify: true,
       actions: [{ action: 'abrir', title: 'Abrir el show' }], data: { url: d.url || '/' },
     }),
