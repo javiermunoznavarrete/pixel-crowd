@@ -134,6 +134,14 @@
   #aviso-grande p { margin: 6px 0 12px; font-size: 18px; line-height: 1.35; }
   #aviso-grande button { width: 100%; padding: 12px; border: 0; border-radius: 12px; background: #ff2e4d; color: #fff; font: inherit; font-weight: 700; }
   @keyframes aviso-entra { from { transform: translateY(-120%); } to { transform: none; } }
+  #oferta-avisos { position: fixed; z-index: 49; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 18px;
+    border-radius: 18px; background: #fff1e0; color: #15122a; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55); }
+  #oferta-avisos strong { display: block; font-family: var(--display); font-size: 19px; line-height: 1.2; }
+  #oferta-avisos p { margin: 6px 0 12px; font-size: 16px; line-height: 1.35; }
+  #oferta-botones { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+  #oferta-botones button { padding: 12px; border-radius: 12px; font: inherit; font-weight: 700; border: 2px solid #ff2e4d; }
+  #oferta-si { background: #ff2e4d; color: #fff; }
+  #oferta-no { background: transparent; color: #15122a; }
   @media (prefers-reduced-motion: reduce) { #aviso-grande { animation: none; } }
   #show.activo { display: block; }
   #capa-info { position: absolute; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 16px;
@@ -264,6 +272,7 @@
   <button class="principal" id="listo-zona" disabled>Encender mi pantalla</button>
 </section>
 
+<div id="oferta-avisos" role="dialog" aria-labelledby="oferta-titulo" hidden><strong id="oferta-titulo">¿Te avisamos durante el show?</strong><p id="oferta-texto"></p><div id="oferta-botones"><button type="button" id="oferta-si">Sí, avisarme</button><button type="button" id="oferta-no">Ahora no</button></div></div>
 <div id="aviso-grande" role="alert" hidden><strong id="aviso-grande-titulo"></strong><p id="aviso-grande-texto"></p><button type="button" id="aviso-grande-cerrar">Entendido</button></div>
 <div id="show">
   <div id="pista">Toca la pantalla para ver opciones</div>
@@ -690,6 +699,7 @@
     try { localStorage.setItem(CLAVE_UBICACION, JSON.stringify(u)); } catch (e) {}
     $('info-ubic').textContent = describir(u);
     pcAnalitica('entrar_show', { sector: u.sector, tipo_zona: recinto.porId[u.sector].tipo });
+    ofrecerAvisos();
 
     document.documentElement.requestFullscreen?.().catch(() => {});
     noSleep.enable().catch(() => {}); // debe llamarse dentro del toque del usuario
@@ -950,6 +960,8 @@
     }, 100);
   }
 
+  let ofrecerAvisos = () => {}; // se define abajo si el evento tiene avisos
+
   // ---- Aviso en grande dentro de la página ----
   // Si llega un aviso con la página abierta (por ejemplo, durante el show), se muestra encima de todo y el teléfono vibra
   let finAviso = 0;
@@ -977,6 +989,39 @@
     const puede = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     const aB = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)), (c) => c.charCodeAt(0));
     const activos = () => { texto('Avisos activados ✓ Te avisaremos en este teléfono.'); $('avisos-activar').textContent = 'Desactivar avisos'; $('avisos-activar').dataset.activos = '1'; };
+    // Pide el permiso y suscribe el teléfono (debe llamarse dentro de un toque). Devuelve un texto con el resultado.
+    async function activarAvisos() {
+      const reg = await navigator.serviceWorker.ready;
+      try {
+        const permiso = await Notification.requestPermission();
+        if (permiso !== 'granted') return 'No diste permiso para avisos. Puedes darlo en los ajustes del navegador.';
+        texto('Activando…');
+        const { clave } = await (await fetch(Show.api('/avisos-clave'))).json();
+        // El primer registro en el servicio de push a veces falla ("push service error"): se borra cualquier
+        // registro a medias y se reintenta una vez
+        const suscribir = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aB(clave) });
+        let s;
+        try { s = await suscribir(); } catch (e1) {
+          const previa = await reg.pushManager.getSubscription();
+          if (previa) await previa.unsubscribe().catch(() => {});
+          await new Promise((ok) => setTimeout(ok, 1500));
+          s = await suscribir();
+        }
+        const r = await fetch(Show.api('/avisos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s.toJSON()) });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        pcAnalitica('avisos_activados');
+        activos();
+        return 'Avisos activados ✓ Te avisaremos en este teléfono.';
+      } catch (e) {
+        const servicio = /push service|AbortError/i.test((e && (e.name + ' ' + e.message)) || '');
+        pcAnalitica('avisos_error', { tipo: servicio ? 'servicio_push' : 'otro' });
+        return servicio
+          ? 'Tu teléfono no logró conectarse al servicio de notificaciones. Revisa que Chrome y los Servicios de Google Play estén actualizados'
+            + (/xiaomi|redmi|poco|miui/i.test(navigator.userAgent) ? '; en Xiaomi, permite a Chrome el inicio automático y quítale la restricción de batería' : '')
+            + ', y vuelve a intentarlo.'
+          : 'No se pudieron activar los avisos (' + (e && e.message || e) + '). Intenta de nuevo con buena señal.';
+      }
+    }
     if (!puede) {
       texto(iphone && !instalada
         ? 'En iPhone, los avisos llegan solo si agregas Pixel Crowd a tu pantalla de inicio: toca Compartir y luego «Agregar a inicio», y abre Pixel Crowd desde ese ícono.'
@@ -986,8 +1031,8 @@
       guardarApp();
       navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((s) => { if (s && Notification.permission === 'granted') activos(); }).catch(() => {});
       $('avisos-activar').onclick = async () => {
-        const reg = await navigator.serviceWorker.ready;
         if ($('avisos-activar').dataset.activos) { // desactivar
+          const reg = await navigator.serviceWorker.ready;
           const s = await reg.pushManager.getSubscription();
           if (s) { fetch(Show.api('/avisos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ baja: true, endpoint: s.endpoint }) }).catch(() => {}); await s.unsubscribe(); }
           delete $('avisos-activar').dataset.activos;
@@ -995,35 +1040,36 @@
           texto('Avisos desactivados.');
           return;
         }
-        try {
-          const permiso = await Notification.requestPermission();
-          if (permiso !== 'granted') { texto('No diste permiso para avisos. Puedes darlo en los ajustes del navegador.'); return; }
-          texto('Activando…');
-          const { clave } = await (await fetch(Show.api('/avisos-clave'))).json();
-          // El primer registro en el servicio de push a veces falla ("push service error"): se borra cualquier
-          // registro a medias y se reintenta una vez
-          const suscribir = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aB(clave) });
-          let s;
-          try { s = await suscribir(); } catch (e1) {
-            const previa = await reg.pushManager.getSubscription();
-            if (previa) await previa.unsubscribe().catch(() => {});
-            await new Promise((ok) => setTimeout(ok, 1500));
-            s = await suscribir();
-          }
-          const r = await fetch(Show.api('/avisos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s.toJSON()) });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          pcAnalitica('avisos_activados');
-          activos();
-        } catch (e) {
-          const servicio = /push service|AbortError/i.test((e && (e.name + ' ' + e.message)) || '');
-          texto(servicio
-            ? 'Tu teléfono no logró conectarse al servicio de notificaciones. Revisa que Chrome y los Servicios de Google Play estén actualizados'
-              + (/xiaomi|redmi|poco|miui/i.test(navigator.userAgent) ? '; en Xiaomi, permite a Chrome el inicio automático y quítale la restricción de batería' : '')
-              + ', y vuelve a intentarlo.'
-            : 'No se pudieron activar los avisos (' + (e && e.message || e) + '). Intenta de nuevo con buena señal.');
-          pcAnalitica('avisos_error', { tipo: servicio ? 'servicio_push' : 'otro' });
-        }
+        texto(await activarAvisos());
       };
+
+      // Al entrar al show se ofrece activar los avisos una sola vez, con una tarjeta propia antes del permiso del
+      // navegador: si se pidiera directo y la persona lo rechazara (o lo cerrara sin querer), Chrome no deja volver a
+      // pedirlo. Con "Ahora no" se puede activar después desde la página.
+      const CLAVE_OFERTA = 'avisos-ofrecidos:' + Show.evento;
+      const cerrarOferta = (marcar) => {
+        $('oferta-avisos').hidden = true;
+        if (marcar) { try { localStorage.setItem(CLAVE_OFERTA, '1'); } catch (e) {} }
+      };
+      ofrecerAvisos = async () => {
+        try { if (localStorage.getItem(CLAVE_OFERTA)) return; } catch (e) {}
+        if ($('avisos-activar').dataset.activos || Notification.permission === 'denied') return;
+        setTimeout(() => {
+          $('oferta-texto').textContent = 'Te mandamos avisos al teléfono (por ejemplo, cuándo levantarlo), aunque cierres la página.';
+          $('oferta-botones').hidden = false;
+          $('oferta-avisos').hidden = false;
+        }, 1500);
+      };
+      $('oferta-si').onclick = async () => {
+        $('oferta-botones').hidden = true;
+        $('oferta-texto').textContent = 'Activando…';
+        const r = await activarAvisos();
+        texto(r);
+        $('oferta-texto').textContent = r;
+        pcAnalitica('avisos_oferta', { respuesta: 'si' });
+        setTimeout(() => cerrarOferta(true), 3500);
+      };
+      $('oferta-no').onclick = () => { pcAnalitica('avisos_oferta', { respuesta: 'no' }); cerrarOferta(true); };
     }
   }
 
