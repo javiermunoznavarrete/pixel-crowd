@@ -424,6 +424,74 @@ function verEstadisticas(ev, req, res, url) {
 // la fila y el número que ve en su silla. Se guardan por recinto, sin datos personales (el teléfono se
 // identifica con una huella anónima), para reconstruir con el tiempo el mapa numerado.
 const DIR_APORTES = process.env.DATA_APORTES || path.join(__dirname, 'aportes');
+
+// ---------- Avisos (notificaciones push) ----------
+// Solo en eventos con "notificaciones": true. El público se suscribe desde la página (opcional) y el operador envía
+// avisos que llegan al teléfono aunque la página esté cerrada. Suscripciones por evento en DATA_AVISOS (en Railway,
+// el volumen); las claves VAPID se crean ahí la primera vez.
+const push = require('./push');
+const DIR_AVISOS = process.env.DATA_AVISOS || path.join(path.dirname(DIR_APORTES), 'avisos');
+const CONTACTO_AVISOS = 'mailto:contacto@pixelcrowd.cl';
+const MAX_SUSCRIPCIONES = 50000;
+let clavesAvisos = null;
+const clavesPush = () => (clavesAvisos ||= push.cargarClaves(DIR_AVISOS));
+const avisosDe = (ev) => {
+  if (!ev.avisos) {
+    ev.avisos = new Map();
+    try { for (const s of JSON.parse(fs.readFileSync(path.join(DIR_AVISOS, ev.slug + '.json'), 'utf8'))) ev.avisos.set(s.endpoint, s); } catch {}
+  }
+  return ev.avisos;
+};
+function guardarAvisos(ev) {
+  fs.mkdirSync(DIR_AVISOS, { recursive: true });
+  const destino = path.join(DIR_AVISOS, ev.slug + '.json');
+  fs.writeFileSync(destino + '.tmp', JSON.stringify([...avisosDe(ev).values()]));
+  fs.renameSync(destino + '.tmp', destino);
+}
+const b64uLargo = (s, n) => typeof s === 'string' && /^[A-Za-z0-9_-]+$/.test(s) && Buffer.from(s, 'base64url').length === n;
+
+async function suscribirAvisos(ev, req, res) {
+  let d;
+  try { d = JSON.parse(await leerCuerpo(req, 4096)); } catch { return json(res, 400, { error: 'JSON inválido' }); }
+  const lista = avisosDe(ev);
+  if (d && d.baja) { // darse de baja
+    if (lista.delete(String(d.endpoint))) guardarAvisos(ev);
+    return json(res, 200, { ok: true });
+  }
+  if (!d || !push.endpointValido(d.endpoint) || !d.keys || !b64uLargo(d.keys.p256dh, 65) || !b64uLargo(d.keys.auth, 16)) {
+    return json(res, 400, { error: 'Suscripción no válida' });
+  }
+  if (!lista.has(d.endpoint) && lista.size >= MAX_SUSCRIPCIONES) return json(res, 503, { error: 'Cupo de avisos lleno' });
+  lista.set(d.endpoint, { endpoint: d.endpoint, keys: { p256dh: d.keys.p256dh, auth: d.keys.auth }, desde: Date.now() });
+  guardarAvisos(ev);
+  return json(res, 200, { ok: true });
+}
+
+// El operador envía un aviso a todos los suscritos: de a 20 a la vez; los que ya no existen (404/410) se borran
+async function enviarAvisos(ev, req, res) {
+  if (!sesionValida(req.headers['x-sesion'], ev)) return json(res, 401, { error: 'Sesión inválida o vencida' });
+  let d;
+  try { d = JSON.parse(await leerCuerpo(req, 4096)); } catch { return json(res, 400, { error: 'JSON inválido' }); }
+  const titulo = String(d.titulo || '').trim().slice(0, 60) || ev.def.titulo;
+  const texto = String(d.texto || '').trim().slice(0, 180);
+  if (!texto) return json(res, 400, { error: 'Escribe el texto del aviso' });
+  const mensaje = { titulo, texto, url: '/' + ev.slug };
+  const subs = [...avisosDe(ev).values()];
+  const agente = new (require('https').Agent)({ keepAlive: true, maxSockets: 20 });
+  const r = { enviados: subs.length, entregados: 0, fallidos: 0, borrados: 0 };
+  for (let i = 0; i < subs.length; i += 20) {
+    const codigos = await Promise.all(subs.slice(i, i + 20).map((s) => push.enviar(s, mensaje, clavesPush(), CONTACTO_AVISOS, { agente })));
+    codigos.forEach((c, j) => {
+      if (c >= 200 && c < 300) r.entregados++;
+      else if (c === 404 || c === 410) { avisosDe(ev).delete(subs[i + j].endpoint); r.borrados++; }
+      else r.fallidos++;
+    });
+  }
+  agente.destroy();
+  if (r.borrados) guardarAvisos(ev);
+  console.log(`  Aviso en ${ev.slug}: ${JSON.stringify(r)}`);
+  return json(res, 200, r);
+}
 const LIMITE_APORTES = { cantidad: 20, ventanaMs: 10 * 60 * 1000 }; // por IP
 const aportesPorRecinto = new Map(); // recinto → Map(clave → aporte)
 const enviosPorIp = new Map(); // ip → [marcas de tiempo]
@@ -729,6 +797,15 @@ function apiEvento(ev, accion, req, res, url) {
     case 'aporte': return req.method === 'POST' ? recibirAporte(ev, req, res) : json(res, 405, { error: 'Usa POST' });
     case 'aportes': return verAportes(ev, req, res, url);
     case 'estadisticas': return verEstadisticas(ev, req, res, url);
+    case 'avisos-clave': return ev.def.notificaciones ? json(res, 200, { clave: clavesPush().publica }) : json(res, 404, { error: 'Este evento no tiene avisos' });
+    case 'avisos':
+      if (!ev.def.notificaciones) return json(res, 404, { error: 'Este evento no tiene avisos' });
+      if (req.method === 'POST') return suscribirAvisos(ev, req, res);
+      if (!sesionValida(req.headers['x-sesion'], ev)) return json(res, 401, { error: 'Sesión inválida o vencida' });
+      return json(res, 200, { suscritos: avisosDe(ev).size });
+    case 'avisos-enviar':
+      if (!ev.def.notificaciones) return json(res, 404, { error: 'Este evento no tiene avisos' });
+      return req.method === 'POST' ? enviarAvisos(ev, req, res) : json(res, 405, { error: 'Usa POST' });
     default: return json(res, 404, { error: 'No existe' });
   }
 }
@@ -843,6 +920,14 @@ function metadatos(archivo, ev) {
   ].join('\n');
 }
 
+// Manifiesto de un show: el general, pero abriendo en la página del show (así, agregada a la pantalla de inicio
+// del iPhone, la app abre directo en el show y puede recibir avisos)
+function manifiestoEvento(req, res, ev) {
+  const m = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'manifest.webmanifest'), 'utf8'));
+  Object.assign(m, { id: '/' + ev.slug, start_url: '/' + ev.slug, name: `Pixel Crowd · ${ev.def.titulo}`, short_name: 'Pixel Crowd' });
+  responder(req, res, 200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' }, JSON.stringify(m));
+}
+
 // Íconos y manifest: en todas las páginas (también las privadas, para la pestaña del navegador)
 const ICONOS = ['<link rel="icon" href="/favicon.svg" type="image/svg+xml">', '<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">',
   // Google muestra el ícono en sus resultados solo si hay uno de 48 px o múltiplo (192 = 4 × 48)
@@ -917,7 +1002,8 @@ function estatico(req, res, archivo, ev = null) {
     if (!e || e.mtimeMs !== info.mtimeMs) {
       let cuerpo = fs.readFileSync(ruta);
       if (archivo === 'analitica.js') cuerpo = Buffer.from(String(cuerpo).replace('__GA4_ID__', GA4_ID));
-      if (archivo.endsWith('.html')) cuerpo = Buffer.from(String(cuerpo).replace('<!--seo-->', metadatos(archivo, ev) + '\n' + ICONOS));
+      if (archivo.endsWith('.html')) cuerpo = Buffer.from(String(cuerpo).replace('<!--seo-->', metadatos(archivo, ev) + '\n'
+        + (archivo === 'index.html' && ev ? ICONOS.replace('href="/manifest.webmanifest"', `href="/${ev.slug}/manifest.webmanifest"`) : ICONOS)));
       if (archivo === 'eventos.html') cuerpo = Buffer.from(listaEnHtml(String(cuerpo)));
       if (archivo === 'index.html' && ev) cuerpo = Buffer.from(String(cuerpo).replace('<!--sobre-show-->', sobreShow(ev)));
       const tipo = TIPOS[path.extname(ruta)] || 'application/octet-stream';
@@ -1028,6 +1114,7 @@ const servidor = http.createServer((req, res) => {
     if (!ev) return redirigir(res, '/');
     if (partes.length === 1) return estatico(req, res, 'index.html', ev);
     if (partes.length === 2 && PAGINAS[partes[1]]) return estatico(req, res, PAGINAS[partes[1]]);
+    if (partes.length === 2 && partes[1] === 'manifest.webmanifest') return manifiestoEvento(req, res, ev);
     return redirigir(res, `/${ev.slug}`);
   }
   return estatico(req, res, p.slice(1));

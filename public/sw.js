@@ -31,6 +31,23 @@ function guardarVarios(cache, urls) {
   return Promise.allSettled(urls.map((u) => cache.add(u)));
 }
 
+// Avisos del show (notificaciones push): se muestran aunque la página esté cerrada; al tocarlos se abre el show
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { texto: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Pixel Crowd', {
+    body: d.texto || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: 'pixel-crowd-aviso', renotify: true, data: { url: d.url || '/' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+    const abierta = ventanas.find((v) => v.url.split('?')[0] === url);
+    return abierta ? abierta.focus() : self.clients.openWindow(url);
+  }));
+});
+
 self.addEventListener('message', (e) => {
   if (e.data && e.data.tipo === 'guardar' && Array.isArray(e.data.urls)) {
     const urls = e.data.urls.filter((u) => typeof u === 'string' && u.startsWith('/') && guardable(new URL(u, self.location.origin)));

@@ -11,6 +11,7 @@ const os = require('os');
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const DIR_APORTES = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-aportes-'));
 const DIR_ESTADISTICAS = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-estadisticas-'));
+const DIR_AVISOS = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-avisos-'));
 const BASE = `http://localhost:${PORT}`;
 let proc;
 
@@ -22,7 +23,7 @@ test.before(async () => {
       ...process.env, PORT, CLAVE_ADMIN: 'secreto', GA4_ID: 'G-PRUEBA123', CLAVE_EVENTO_PRUEBA_B: 'clave-b', URL_PUBLICO: 'https://ejemplo.cl',
       EVENTOS_DIR: path.join(__dirname, 'fixtures', 'eventos'),
       RECINTOS_DIR: path.join(__dirname, '..', 'data', 'recintos'),
-      DATA_APORTES: DIR_APORTES,
+      DATA_APORTES: DIR_APORTES, DATA_AVISOS: DIR_AVISOS,
       // Sesiones de show rápidas para el test: más de 5 teléfonos, cierre tras 4 s bajo el umbral, muestra cada 1 s
       DATA_ESTADISTICAS: DIR_ESTADISTICAS, UMBRAL_SESION: '5', CIERRE_SESION_MS: '4000', MUESTRA_MS: '1000',
     },
@@ -207,6 +208,31 @@ test('Aviso legal: /legal responde con su propio título, está enlazado y expli
   assert.ok(html.includes('Solicitudes de retiro') && html.includes('sin cifrado'));
   assert.ok(!html.includes('noindex'));
   assert.ok((await (await fetch(BASE + '/')).text()).includes('href="/legal"'));
+});
+
+test('Avisos: solo en eventos con notificaciones; valida la suscripción, se da de baja y enviar exige sesión', async () => {
+  const api = (ev, accion, opciones) => fetch(`${BASE}/api/e/${ev}/${accion}`, opciones);
+  const post = (ev, accion, cuerpo, cab = {}) => api(ev, accion, { method: 'POST', headers: { 'Content-Type': 'application/json', ...cab }, body: JSON.stringify(cuerpo) });
+  assert.strictEqual((await api('prueba-b', 'avisos-clave')).status, 404, 'un evento sin avisos no los expone');
+  const { clave } = await (await api('prueba-a', 'avisos-clave')).json();
+  assert.strictEqual(Buffer.from(clave, 'base64url').length, 65);
+  assert.ok(fs.existsSync(path.join(DIR_AVISOS, 'vapid.json')), 'las claves quedan guardadas');
+  const keys = { p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url'), auth: Buffer.alloc(16, 1).toString('base64url') };
+  assert.strictEqual((await post('prueba-a', 'avisos', { endpoint: 'https://ejemplo.cl/robar', keys })).status, 400, 'servicio de push desconocido');
+  assert.strictEqual((await post('prueba-a', 'avisos', { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { ...keys, auth: 'corta' } })).status, 400);
+  assert.strictEqual((await post('prueba-a', 'avisos', { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys })).status, 200);
+  assert.strictEqual((await api('prueba-a', 'avisos')).status, 401, 'contar exige sesión');
+  assert.strictEqual((await (await api('prueba-a', 'avisos', { headers: { 'x-sesion': SESION } })).json()).suscritos, 1);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(DIR_AVISOS, 'prueba-a.json'), 'utf8')).length, 1, 'se guarda en disco');
+  assert.strictEqual((await post('prueba-a', 'avisos', { baja: true, endpoint: 'https://fcm.googleapis.com/fcm/send/x' })).status, 200);
+  assert.strictEqual((await (await api('prueba-a', 'avisos', { headers: { 'x-sesion': SESION } })).json()).suscritos, 0);
+  assert.strictEqual((await post('prueba-a', 'avisos-enviar', { texto: 'hola' })).status, 401, 'enviar exige sesión');
+  assert.strictEqual((await post('prueba-a', 'avisos-enviar', { texto: '' }, { 'x-sesion': SESION })).status, 400);
+  assert.deepStrictEqual(await (await post('prueba-a', 'avisos-enviar', { texto: 'hola' }, { 'x-sesion': SESION })).json(), { enviados: 0, entregados: 0, fallidos: 0, borrados: 0 });
+  // El manifiesto del show abre la app en ese show (pantalla de inicio del iPhone)
+  const m = await (await fetch(BASE + '/prueba-a/manifest.webmanifest')).json();
+  assert.strictEqual(m.start_url, '/prueba-a');
+  assert.ok((await (await fetch(BASE + '/prueba-a')).text()).includes('href="/prueba-a/manifest.webmanifest"'));
 });
 
 test('SEO: cada show trae su texto en el HTML y www redirige a la dirección principal', async () => {

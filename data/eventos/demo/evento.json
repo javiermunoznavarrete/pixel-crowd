@@ -5,6 +5,7 @@
   "fecha": "cuando quieras",
   "recinto": "demo",
   "linterna": true,
+  "notificaciones": true,
   "oculto": true,
   "lightstick": true,
   "subtitulo": "Evento de demostración con un estadio de prueba",

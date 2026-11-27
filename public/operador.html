@@ -77,6 +77,8 @@
   .cambiar-evento { display: block; margin: 0 0 12px; }
   .cambiar-evento select { width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--borde); background: var(--panel); color: var(--texto); font: inherit; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .campo { display: grid; gap: 4px; margin: 10px 0 0; font-size: 13px; color: var(--suave, #a0a0b8); }
+  .campo input, .campo textarea { width: 100%; padding: 8px; background: #0f0f16; color: var(--texto); border: 1px solid var(--borde); border-radius: 6px; font: inherit; font-size: 14px; resize: vertical; }
 </style>
 </head>
 <body class="verificando">
@@ -152,6 +154,18 @@
         <button class="chip" id="est-actualizar" type="button">Actualizar</button>
         <button class="chip" id="est-csv" type="button">Descargar CSV</button>
       </div>
+    </section>
+
+    <section data-plegable="avisos" id="seccion-avisos" hidden>
+      <h2>Avisos al público</h2>
+      <p class="info-concierto">Notificación que llega al teléfono de quienes activaron los avisos, aunque no tengan la página abierta. Al tocarla, se abre el show. <span id="avisos-suscritos"></span></p>
+      <label class="campo">Título<input id="aviso-titulo" maxlength="60" placeholder="Pixel Crowd"></label>
+      <label class="campo">Mensaje<textarea id="aviso-texto" maxlength="180" rows="3" placeholder="¡En 10 minutos empieza! Abre el link y sube el brillo."></textarea></label>
+      <div class="chips">
+        <button class="chip" id="aviso-enviar" type="button">Enviar aviso</button>
+        <button class="chip" id="avisos-actualizar" type="button">Actualizar</button>
+      </div>
+      <p class="info-concierto" id="aviso-resultado"></p>
     </section>
 
     <section data-plegable="aportes" data-plegado-movil>
@@ -447,6 +461,32 @@
     URL.revokeObjectURL(enlace.href);
   };
   cargarAportes();
+
+  // ---- Avisos al público (solo eventos con "notificaciones") ----
+  if (evento.notificaciones) {
+    $('seccion-avisos').hidden = false;
+    const contarAvisos = async () => {
+      try {
+        const r = await (await fetch(Show.api('/avisos'), { headers: { 'x-sesion': Sesion.get() }, cache: 'no-store' })).json();
+        $('avisos-suscritos').textContent = `Suscritos: ${r.suscritos}.`;
+      } catch (e) {}
+    };
+    contarAvisos();
+    $('avisos-actualizar').onclick = contarAvisos;
+    $('aviso-enviar').onclick = async () => {
+      const texto = $('aviso-texto').value.trim();
+      if (!texto) { $('aviso-resultado').textContent = 'Escribe el mensaje del aviso.'; return; }
+      $('aviso-enviar').disabled = true;
+      $('aviso-resultado').textContent = 'Enviando…';
+      try {
+        const r = await fetch(Show.api('/avisos-enviar'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sesion': Sesion.get() }, body: JSON.stringify({ titulo: $('aviso-titulo').value, texto }) });
+        const d = await r.json();
+        $('aviso-resultado').textContent = r.ok ? `Enviado a ${d.entregados} de ${d.enviados} teléfonos${d.fallidos ? ` (${d.fallidos} fallaron)` : ''}${d.borrados ? `; ${d.borrados} ya no estaban suscritos` : ''}.` : d.error;
+        contarAvisos();
+      } catch (e) { $('aviso-resultado').textContent = 'No se pudo enviar: revisa la conexión.'; }
+      $('aviso-enviar').disabled = false;
+    };
+  }
 
   // ---- Estadísticas del show ----
   const horaCL = (t) => new Date(t).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit' });

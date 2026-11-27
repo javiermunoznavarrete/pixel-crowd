@@ -4,6 +4,7 @@
   "fecha": "algún día",
   "fechaISO": "2999-01-01",
   "recinto": "demo",
+  "notificaciones": true,
   "presets": [
     { "nombre": "Rojo", "asignaciones": [{ "zonas": "todas", "capa": { "efecto": "solido", "color": "#ff0000" } }] }
   ]

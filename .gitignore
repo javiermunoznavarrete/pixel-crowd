@@ -7,6 +7,8 @@ data/eventos/*/clave.txt
 aportes/
 # Estadísticas de cada show (conteos de teléfonos, se guardan en el servidor)
 estadisticas/
+# Suscripciones a avisos y claves de notificaciones (se guardan en el servidor)
+avisos/
 # Recintos reales: viven en el repositorio privado pixel-crowd-recintos (solo el demo es público)
 data/recintos/*
 !data/recintos/demo/

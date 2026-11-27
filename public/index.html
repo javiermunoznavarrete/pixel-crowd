@@ -195,6 +195,11 @@
     </details>
   </div>
 
+  <div class="bloque" id="bloque-avisos" hidden>
+    <h2>Avisos del show</h2>
+    <p class="sub" id="avisos-texto">Te avisamos en el teléfono antes y durante el show (por ejemplo, cuándo levantarlo), aunque no tengas la página abierta.</p>
+    <button class="principal" id="avisos-activar" type="button">Recibir avisos</button>
+  </div>
   <div class="bloque">
     <h2>Cómo funciona</h2>
     <ol class="pasos">
@@ -934,6 +939,52 @@
         avisoLinterna = false;
       }
     }, 100);
+  }
+
+  // ---- Avisos del show (notificaciones push, opcional) ----
+  // Solo en eventos con "notificaciones": true. En iPhone los avisos web solo llegan si la página se agregó a la
+  // pantalla de inicio y se abre desde ahí (iOS 16.4 o más nuevo): se explica cómo.
+  if (evento.notificaciones) {
+    $('bloque-avisos').hidden = false;
+    const texto = (t) => { $('avisos-texto').textContent = t; };
+    const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const puede = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const aB = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)), (c) => c.charCodeAt(0));
+    const activos = () => { texto('Avisos activados ✓ Te avisaremos en este teléfono.'); $('avisos-activar').textContent = 'Desactivar avisos'; $('avisos-activar').dataset.activos = '1'; };
+    if (!puede) {
+      texto(iphone && !instalada
+        ? 'En iPhone, los avisos llegan solo si agregas Pixel Crowd a tu pantalla de inicio: toca Compartir y luego «Agregar a inicio», y abre Pixel Crowd desde ese ícono.'
+        : 'Este navegador no permite avisos. Puedes seguir el show igual desde esta página.');
+      $('avisos-activar').hidden = true;
+    } else {
+      guardarApp();
+      navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((s) => { if (s && Notification.permission === 'granted') activos(); }).catch(() => {});
+      $('avisos-activar').onclick = async () => {
+        const reg = await navigator.serviceWorker.ready;
+        if ($('avisos-activar').dataset.activos) { // desactivar
+          const s = await reg.pushManager.getSubscription();
+          if (s) { fetch(Show.api('/avisos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ baja: true, endpoint: s.endpoint }) }).catch(() => {}); await s.unsubscribe(); }
+          delete $('avisos-activar').dataset.activos;
+          $('avisos-activar').textContent = 'Recibir avisos';
+          texto('Avisos desactivados.');
+          return;
+        }
+        try {
+          const permiso = await Notification.requestPermission();
+          if (permiso !== 'granted') { texto('No diste permiso para avisos. Puedes darlo en los ajustes del navegador.'); return; }
+          texto('Activando…');
+          const { clave } = await (await fetch(Show.api('/avisos-clave'))).json();
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aB(clave) });
+          const r = await fetch(Show.api('/avisos'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s.toJSON()) });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          pcAnalitica('avisos_activados');
+          activos();
+        } catch (e) {
+          texto('No se pudieron activar los avisos (' + (e && e.message || e) + '). Intenta de nuevo con buena señal.');
+        }
+      };
+    }
   }
 
   let ultimo = '';
