@@ -795,8 +795,19 @@
   // Solo en los eventos que lo activan ("lightstick": true): el script se baja recién ahí. El lightstick recibe el
   // mismo color que la pantalla; con "pantalla oscura" la pantalla queda en negro mientras el lightstick esté
   // conectado, y si se corta vuelve a encenderse sola para que nadie quede a oscuras.
+  // Beta privada: en un show sin lightstick, se activa solo en el teléfono que abre el link con ?beta=lightstick (queda
+  // recordado ahí; ?beta=no lo quita). El resto del público no ve nada distinto.
+  const betaLightstick = (() => {
+    const pedido = new URLSearchParams(location.search).get('beta');
+    try {
+      if (pedido === 'lightstick') localStorage.setItem('beta-lightstick', '1');
+      if (pedido === 'no') localStorage.removeItem('beta-lightstick');
+      return localStorage.getItem('beta-lightstick') === '1';
+    } catch (e) { return pedido === 'lightstick'; }
+  })();
+  const conLightstick = !!evento.lightstick || betaLightstick;
   let lightstick = null;
-  if (evento.lightstick) {
+  if (conLightstick) {
     $('ls').hidden = false;
     const cargado = new Promise((ok, falla) => {
       const s = document.createElement('script');
@@ -1082,7 +1093,7 @@
     requestAnimationFrame(cuadro);
   }
   // El lightstick va con su propio ritmo (lo que acepta, ~14 cambios por segundo), no con el de la animación de la pantalla
-  if (evento.lightstick) {
+  if (conLightstick) {
     setInterval(() => {
       if (posicion && $('show').classList.contains('activo') && lightstickConectado() && !prueba) lightstick.enviar(colorActual());
     }, 70);
