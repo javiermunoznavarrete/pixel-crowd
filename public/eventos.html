@@ -53,7 +53,7 @@
 </head>
 <body>
 <main>
-  <div class="marca"><svg class="logo" viewBox="0 0 11 11" aria-hidden="true"><rect x="0" y="0" width="3" height="3" fill="#FF2E4D"/><rect x="4" y="0" width="3" height="3" fill="#FFF1E0"/><rect x="8" y="0" width="3" height="3" fill="#FF2E4D"/><rect x="0" y="4" width="3" height="3" fill="#FFF1E0"/><rect x="4" y="4" width="3" height="3" fill="#FF2E4D"/><rect x="8" y="4" width="3" height="3" fill="#3A3366"/><rect x="0" y="8" width="3" height="3" fill="#FF2E4D"/><rect x="4" y="8" width="3" height="3" fill="#3A3366"/><rect x="8" y="8" width="3" height="3" fill="#FFF1E0"/></svg>pixel crowd</div>
+  <div class="marca" id="marca"><svg class="logo" viewBox="0 0 11 11" aria-hidden="true"><rect x="0" y="0" width="3" height="3" fill="#FF2E4D"/><rect x="4" y="0" width="3" height="3" fill="#FFF1E0"/><rect x="8" y="0" width="3" height="3" fill="#FF2E4D"/><rect x="0" y="4" width="3" height="3" fill="#FFF1E0"/><rect x="4" y="4" width="3" height="3" fill="#FF2E4D"/><rect x="8" y="4" width="3" height="3" fill="#3A3366"/><rect x="0" y="8" width="3" height="3" fill="#FF2E4D"/><rect x="4" y="8" width="3" height="3" fill="#3A3366"/><rect x="8" y="8" width="3" height="3" fill="#FFF1E0"/></svg>pixel crowd</div>
 
   <canvas id="hero" role="img" aria-label="Miles de teléfonos encendidos forman una tela roja que flamea"></canvas>
   <h1>El público es la pantalla.</h1>
@@ -98,6 +98,15 @@
 (async function () {
   const $ = (id) => document.getElementById(id);
   Portada.hero($('hero'));
+
+  // Acceso escondido al panel del operador: 5 toques seguidos en el logo (en menos de 3 s). No hay enlace en la
+  // página, así que el público y los buscadores no lo ven; el panel igual pide la clave.
+  let toques = [];
+  $('marca').addEventListener('click', () => {
+    const ahora = Date.now();
+    toques = toques.filter((t) => ahora - t < 3000).concat(ahora);
+    if (toques.length >= 5) location.href = '/admin';
+  });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   const texto = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
