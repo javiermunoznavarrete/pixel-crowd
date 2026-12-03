@@ -100,6 +100,17 @@
   #mapa { display: block; width: 100%; border-radius: 18px; background: #110E22; touch-action: manipulation; cursor: pointer; }
   .leyenda { color: var(--suave); font-size: 14px; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  /* Leyenda con las ubicaciones de la entrada (Platea Alta Silver…): una fila tocable por ubicación */
+  .leyenda.con-ubicaciones { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .leyenda.con-ubicaciones button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 8px 10px; text-align: left;
+    background: transparent; border: 1px solid var(--borde); border-radius: 10px; color: var(--texto); font-size: 15px; }
+  .leyenda.con-ubicaciones button i { flex: none; width: 14px; height: 14px; border-radius: 4px; margin: 0; align-self: center; }
+  .leyenda.con-ubicaciones button small { color: var(--suave); font-size: 13px; margin-left: auto; text-align: right; }
+  .leyenda.con-ubicaciones button.activa { border-color: var(--texto); background: var(--panel); }
+  .grupo-lista { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 -4px; font-size: 15px; }
+  .grupo-lista i { flex: none; width: 14px; height: 14px; border-radius: 4px; align-self: center; }
+  .grupo-lista span { color: var(--suave); font-size: 13px; }
+  .opcion .punto { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 10px; vertical-align: 0; }
   details.mas { margin-top: 14px; }
   details.mas summary { color: var(--suave); padding: 10px 0; cursor: pointer; }
   details.mas .lista { margin-top: 8px; }
@@ -202,7 +213,7 @@
 
   <div class="bloque">
     <h2>¿Dónde estás?</h2>
-    <p class="sub">Toca tu sector en el mapa.</p>
+    <p class="sub" id="sub-mapa">Toca tu sector en el mapa.</p>
     <canvas id="mapa" aria-label="Mapa del recinto: toca tu sector"></canvas>
     <p class="leyenda" id="leyenda"></p>
     <details class="mas">
@@ -392,19 +403,52 @@
   // La cancha (de pie) se elige como un todo, en una grilla de 3×2; por dentro sigue dividida en sus cuadrantes
   const esCancha = (s) => s.tipo !== 'numerada' && (s.grupo === 'CANCHA' || /cancha/i.test(s.nombre));
   const sectoresCancha = recinto.sectores.filter(esCancha);
-  for (const s of recinto.sectores) {
+
+  // Ubicaciones con el nombre y el color de la entrada ("Platea Alta Silver"…), definidas en cada evento porque la
+  // misma sala se vende distinto en cada show. Solo cambian el nombre, la etiqueta y el color que se muestran: los
+  // ids de los sectores (y con eso efectos y ubicaciones guardadas) siguen iguales.
+  const ubicaciones = (Array.isArray(evento.ubicaciones) ? evento.ubicaciones : []).filter((u) => u && Array.isArray(u.zonas));
+  const ordenEnLista = new Map();
+  ubicaciones.forEach((u, k) => {
+    const zonas = u.zonas.map((id) => recinto.sectores.find((s) => s.id === id)).filter(Boolean);
+    zonas.forEach((s, i) => {
+      s.ubicacion = u;
+      ordenEnLista.set(s, k * 1000 + i);
+      if (s.tipo !== 'numerada') return;
+      const n = zonas.length > 1 ? i + 1 : '';
+      s.nombre = `${u.nombre} ${n}`.trim();
+      if (u.corto) s.etiqueta = u.corto + n;
+    });
+  });
+  if (ubicaciones.length) $('sub-mapa').textContent = 'Busca en el mapa el color de tu entrada y toca tu sector.';
+
+  const COLORES = { general: '#FF2E4D', 'Platea Baja': '#5CC8FF', 'Platea Alta': '#8C86FF', Tribuna: '#C58CFF', Palco: '#FFB547' };
+  const colorDe = (s) => (s.ubicacion && s.ubicacion.color) || COLORES[s.nivel] || (s.tipo === 'general' ? COLORES.general : '#6f7cff');
+
+  const enLista = ubicaciones.length
+    ? [...recinto.sectores].sort((a, b) => (ordenEnLista.get(a) ?? 1e9) - (ordenEnLista.get(b) ?? 1e9))
+    : recinto.sectores;
+  let grupoAnterior = null;
+  for (const s of enLista) {
     if (esCancha(s) && s !== sectoresCancha[0]) continue; // una sola entrada "Cancha" en la lista
+    if (s.ubicacion && s.ubicacion !== grupoAnterior) { // título de cada ubicación de la entrada, con su color
+      grupoAnterior = s.ubicacion;
+      const t = document.createElement('p');
+      t.className = 'grupo-lista';
+      t.innerHTML = `<i style="background:${colorDe(s)}"></i><strong></strong> <span></span>`;
+      t.querySelector('strong').textContent = s.ubicacion.nombre;
+      t.querySelector('span').textContent = s.ubicacion.donde || '';
+      $('sectores').appendChild(t);
+    }
     const b = document.createElement('button');
     b.className = 'opcion';
     const tipo = s.tipo === 'numerada' ? 'Numerada' : (s.grupo === 'CANCHA' || /cancha/i.test(s.nombre) ? 'De pie' : 'Sin numerar');
-    b.innerHTML = `<span>${esCancha(s) && sectoresCancha.length > 1 ? 'Cancha' : s.nombre}</span><small>${tipo}</small>`;
+    b.innerHTML = `<span><i class="punto" style="background:${colorDe(s)}"></i>${esCancha(s) && sectoresCancha.length > 1 ? 'Cancha' : s.nombre}</span><small>${tipo}</small>`;
     b.onclick = () => elegirSector(s);
     $('sectores').appendChild(b);
   }
 
   // ---- Mapa tocable ----
-  const COLORES = { general: '#FF2E4D', 'Platea Baja': '#5CC8FF', 'Platea Alta': '#8C86FF', Tribuna: '#C58CFF', Palco: '#FFB547' };
-  const colorDe = (s) => COLORES[s.nivel] || (s.tipo === 'general' ? COLORES.general : '#6f7cff');
   const mapa = $('mapa');
   const ctxMapa = mapa.getContext('2d');
   const esc = recinto.escenario;
@@ -428,16 +472,32 @@
 
   // Leyenda según el recinto: una entrada por nivel, con el prefijo común de sus etiquetas (B, A, T, C, P…)
   const grupos = new Map();
-  for (const s of recinto.sectores) {
-    const nivel = s.nivel || (s.tipo === 'general' ? 'Cancha' : 'Sector');
-    if (!grupos.has(nivel)) grupos.set(nivel, { color: colorDe(s), etiquetas: [] });
+  for (const s of (ubicaciones.length ? enLista : recinto.sectores)) {
+    const nivel = s.ubicacion ? s.ubicacion.nombre : s.nivel || (s.tipo === 'general' ? 'Cancha' : 'Sector');
+    if (!grupos.has(nivel)) grupos.set(nivel, { color: colorDe(s), etiquetas: [], ubicacion: s.ubicacion });
     if (s.etiqueta) grupos.get(nivel).etiquetas.push(s.etiqueta);
   }
   const prefijoComun = (lista) => lista.reduce((pre, e) => { let i = 0; while (i < pre.length && pre[i] === e[i]) i++; return pre.slice(0, i); }, lista[0] || '').replace(/\d+$/, '');
-  $('leyenda').innerHTML = [...grupos].map(([nivel, g]) => {
+  // Con ubicaciones de la entrada: la leyenda es una lista que se puede tocar para ver en el mapa dónde queda cada una
+  let ubicacionResaltada = null;
+  $('leyenda').classList.toggle('con-ubicaciones', ubicaciones.length > 0);
+  $('leyenda').innerHTML = '';
+  for (const [nivel, g] of grupos) {
     const pre = prefijoComun(g.etiquetas);
-    return `<span><i style="background:${g.color}"></i>${pre ? pre + ': ' : ''}${nivel}</span>`;
-  }).join('');
+    const el = document.createElement(g.ubicacion ? 'button' : 'span');
+    el.innerHTML = `<i style="background:${g.color}"></i><strong></strong>${g.ubicacion && g.ubicacion.donde ? ' <small></small>' : ''}`;
+    el.querySelector('strong').textContent = (pre && !g.ubicacion ? pre + ': ' : '') + nivel;
+    if (el.querySelector('small')) el.querySelector('small').textContent = g.ubicacion.donde;
+    if (g.ubicacion) {
+      el.type = 'button';
+      el.onclick = () => {
+        ubicacionResaltada = ubicacionResaltada === g.ubicacion ? null : g.ubicacion;
+        $('leyenda').querySelectorAll('button').forEach((b) => b.classList.toggle('activa', b === el && !!ubicacionResaltada));
+        dibujarMapa();
+      };
+    }
+    $('leyenda').appendChild(el);
+  }
   // "Platea Baja 7" → "B7", "Platea Alta 3" → "A3" (los números se repiten entre niveles)
   const etiquetaCorta = (s) => {
     if (s.etiqueta) return s.etiqueta;
@@ -465,7 +525,9 @@
 
     for (const s of recinto.sectores) {
       const activo = s === sectorResaltado;
-      const color = activo ? '#ffffff' : colorDe(s);
+      // Al tocar una ubicación en la leyenda, las demás se apagan para que se vea dónde queda
+      const apagado = ubicacionResaltada && s.ubicacion !== ubicacionResaltada;
+      const color = activo ? '#ffffff' : apagado ? '#34304a' : colorDe(s);
       ctxMapa.fillStyle = color;
       if (s.contorno && s.contorno.length) {
         // Zona con su figura ya calculada (contorno liso): se rellena y se separa de las vecinas con un borde oscuro
@@ -497,9 +559,11 @@
       ctxMapa.lineWidth = 3;
       ctxMapa.strokeStyle = 'rgba(0,0,0,0.75)';
       const txt = s.rect && !s.etiqueta ? s.nombre.toUpperCase() : etiquetaCorta(s);
+      ctxMapa.globalAlpha = ubicacionResaltada && s.ubicacion !== ubicacionResaltada ? 0.35 : 1;
       ctxMapa.strokeText(txt, X(c.x), Y(c.y));
       ctxMapa.fillStyle = '#fff';
       ctxMapa.fillText(txt, X(c.x), Y(c.y));
+      ctxMapa.globalAlpha = 1;
     }
   }
 

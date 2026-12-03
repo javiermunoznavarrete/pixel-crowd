@@ -8,6 +8,15 @@
   "fechaISO": "2026-12-03",
   "recinto": "movistar-arena",
   "notificaciones": true,
+  "ubicaciones": [
+    {"nombre": "Cancha", "color": "#f791df", "donde": "De pie, frente al escenario", "zonas": ["CANCHA-AI", "CANCHA-AC", "CANCHA-AD", "CANCHA-TI", "CANCHA-TC", "CANCHA-TD"]},
+    {"nombre": "Platea Baja Diamante", "corto": "D", "color": "#e9fb03", "donde": "Abajo, junto al escenario", "zonas": ["TT7S1", "TT7S2", "TT7S3", "TT7S4", "TT7S5"]},
+    {"nombre": "Platea Baja Golden", "corto": "BG", "color": "#ff003a", "donde": "Abajo, a los costados", "zonas": ["TT8S1", "TT8S2", "TT8S3"]},
+    {"nombre": "Platea Baja Silver", "corto": "BS", "color": "#ff8d02", "donde": "Abajo, al fondo", "zonas": ["TT9S1", "TT9S2", "TT9S3", "TT9S4"]},
+    {"nombre": "Platea Alta Golden", "corto": "AG", "color": "#05dbde", "donde": "Arriba, a los costados", "zonas": ["TT10S1", "TT10S2", "TT10S3", "TT10S4", "TT10S5", "TT10S6", "TT10S7", "TT10S8"]},
+    {"nombre": "Platea Alta Silver", "corto": "AS", "color": "#03ffa3", "donde": "Arriba, al fondo", "zonas": ["TT11S1", "TT11S2", "TT11S3", "TT11S4", "TT11S5", "TT11S6"]},
+    {"nombre": "Tribuna", "corto": "T", "color": "#9a3ee0", "donde": "Lo más alto, al fondo", "zonas": ["TT12S1", "TT12S2"]}
+  ],
   "linterna": true,
   "subtitulo": "Jueves 3 dic 2026 · Santander Arena",
   "nota": "Orden según el setlist de la gira 2026. Colores de la banda: rojo, negro y blanco. BPM aproximados.",
